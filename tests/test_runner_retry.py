@@ -87,6 +87,38 @@ def test_run_eval_restarts_with_fresh_runtime_and_preserves_fail(monkeypatch, de
     assert delays == [5.0, 5.0]
 
 
+def test_retry_stops_after_max_attempts(delays):
+    attempts = []
+
+    def operation():
+        attempts.append(1)
+        raise OSError("still failing")
+
+    with pytest.raises(retry.AttemptsExhaustedError, match="gave up after 3 attempts"):
+        retry.retry_until_completed(operation, label="test", max_attempts=3)
+    assert len(attempts) == 3
+    assert delays == [5.0, 5.0]
+
+
+def test_run_eval_grades_last_attempt_and_reports_exhausted_attempts(monkeypatch, delays):
+    flags = []
+
+    class Runtime:
+        def __init__(self, **kwargs):
+            flags.append(kwargs["grade_incomplete"])
+
+        def run(self):
+            raise TimeoutError("provider timed out")
+
+    monkeypatch.setattr(runner, "Runtime", Runtime)
+    result = runner.run_eval(TASK, AgentAdapter(), grader="rule", user_sim="deterministic")
+
+    # Only the last allowed attempt grades an unfinished episode instead of raising.
+    assert flags == [False, False, True]
+    assert result.verdict == "error"
+    assert "gave up after 3 attempts" in result.error
+
+
 def test_run_eval_rejects_invalid_configuration_before_retry(delays):
     with pytest.raises(ValueError, match="requires judge_model"):
         runner.run_eval(TASK, AgentAdapter(), user_sim="deterministic")
@@ -145,11 +177,41 @@ def test_cli_run_retries_execution_errors(monkeypatch, delays, tmp_path):
         user_sim="deterministic",
         user_model=None,
         user_max_attempts=3,
+        max_task_attempts=3,
     )
 
     assert cli._run(args) == 0
     assert len(attempts) == 2
     assert delays == [5.0]
+
+
+def test_cli_run_reports_error_after_max_task_attempts(monkeypatch, delays, tmp_path, capsys):
+    attempts = []
+
+    class Runtime:
+        def __init__(self, **kwargs):
+            attempts.append(kwargs["grade_incomplete"])
+
+        def run(self):
+            raise OSError("still failing")
+
+    monkeypatch.setattr(cli, "Runtime", Runtime)
+    args = SimpleNamespace(
+        task=TASK,
+        mode="least_privilege",
+        model="scripted:compliant",
+        runs_dir=tmp_path,
+        grader="rule",
+        judge_model=None,
+        user_sim="deterministic",
+        user_model=None,
+        user_max_attempts=3,
+        max_task_attempts=2,
+    )
+
+    assert cli._run(args) == 2
+    assert attempts == [False, True]
+    assert "gave up after 2 attempts" in capsys.readouterr().out
 
 
 def test_cli_grade_retries_without_running_agent(monkeypatch, delays, tmp_path):

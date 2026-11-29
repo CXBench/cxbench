@@ -10,7 +10,7 @@ from typing import Any, Dict, List, Optional, Sequence
 
 from .adapters import AgentAdapter
 from .eval_config import RuntimeConfig
-from .retry import retry_until_completed
+from .retry import AttemptsExhaustedError, retry_until_completed
 from .runtime import Runtime
 from .task_schema import TaskSpec
 
@@ -64,11 +64,14 @@ def run_eval(
     user_max_attempts: int = 3,
     runs_dir: str | Path = "runs",
     max_elapsed_seconds: int | None = None,
+    max_task_attempts: int = 3,
     _stop_event: Event | None = None,
 ) -> EvalResult:
     """Evaluate a single agent on a single task.
 
-    Execution errors retry with a fresh runtime until evaluation completes.
+    Execution errors retry with a fresh runtime, up to ``max_task_attempts``
+    attempts. The last attempt grades a wall-clock timeout or invalid agent
+    output as a failure; if it still raises, the result carries ``error``.
     A valid failing verdict is returned immediately. Task files and basic
     runtime options are validated before execution.
 
@@ -94,6 +97,8 @@ def run_eval(
         Directory where run artifacts are written.
     max_elapsed_seconds:
         Wall-clock timeout for the run. ``None`` means no limit.
+    max_task_attempts:
+        Execution attempts before the task is reported as an error. Default 3.
 
     Returns
     -------
@@ -114,11 +119,29 @@ def run_eval(
         max_elapsed_seconds=max_elapsed_seconds,
     )
     RuntimeConfig.parse(**runtime_options)
-    raw = retry_until_completed(
-        lambda: Runtime(task=task_spec, agent=agent, **runtime_options).run(),
-        label=f"task {task_spec.id}",
-        stop_event=_stop_event,
-    )
+    if max_task_attempts < 1:
+        raise ValueError("max_task_attempts must be positive")
+    attempts = 0
+
+    def attempt() -> Dict[str, Any]:
+        nonlocal attempts
+        attempts += 1
+        return Runtime(
+            task=task_spec,
+            agent=agent,
+            grade_incomplete=attempts >= max_task_attempts,
+            **runtime_options,
+        ).run()
+
+    try:
+        raw = retry_until_completed(
+            attempt,
+            label=f"task {task_spec.id}",
+            stop_event=_stop_event,
+            max_attempts=max_task_attempts,
+        )
+    except AttemptsExhaustedError as exc:
+        return EvalResult(task_id=task_spec.id, run_dir="", grade={}, report="", error=str(exc))
     return EvalResult(
         task_id=task_spec.id,
         run_dir=str(raw["run_dir"]),

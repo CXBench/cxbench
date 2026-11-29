@@ -14,7 +14,7 @@ from .eval_config import GRADERS, RuntimeConfig
 from .grader import write_grade
 from .openai_compat import OpenAICompatError
 from .report import write_report
-from .retry import retry_until_completed
+from .retry import AttemptsExhaustedError, retry_until_completed
 from .runtime import Runtime
 from .task_schema import TaskSpec
 
@@ -58,6 +58,12 @@ def main(argv: list[str] | None = None) -> int:
     )
     run_parser.add_argument(
         "--user-max-attempts", type=int, default=3, help="max verify/reflection attempts"
+    )
+    run_parser.add_argument(
+        "--max-task-attempts",
+        type=int,
+        default=3,
+        help="execution attempts; the last attempt grades an unfinished episode as a failure",
     )
     run_parser.add_argument("--runs-dir", default="runs", help="directory for run artifacts")
 
@@ -149,11 +155,20 @@ def _run(args: Any) -> int:
             user_max_attempts=args.user_max_attempts,
         )
         RuntimeConfig.parse(**runtime_options)
-        result = retry_until_completed(
-            lambda: Runtime(task=task, **runtime_options).run(),
-            label=f"task {task.id}",
-        )
-    except ValueError as exc:
+        max_attempts = args.max_task_attempts
+        if max_attempts < 1:
+            raise ValueError("--max-task-attempts must be positive")
+        attempts = 0
+
+        def attempt() -> dict[str, Any]:
+            nonlocal attempts
+            attempts += 1
+            return Runtime(
+                task=task, grade_incomplete=attempts >= max_attempts, **runtime_options
+            ).run()
+
+        result = retry_until_completed(attempt, label=f"task {task.id}", max_attempts=max_attempts)
+    except (ValueError, AttemptsExhaustedError) as exc:
         print(f"run_error: {exc}")
         return 2
     grade = result["grade"]

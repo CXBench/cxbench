@@ -124,6 +124,9 @@ def _validate(args: argparse.Namespace, out_dir: Path) -> tuple[dict, dict[str, 
     if manifest.get("max_output_tokens") is not None:
         if int(manifest["max_output_tokens"]) != args.max_output_tokens:
             raise ValueError("--max-output-tokens differs from the existing batch")
+    if manifest.get("max_task_attempts") is not None:
+        if int(manifest["max_task_attempts"]) != batch._max_task_attempts(args):
+            raise ValueError("--max-task-attempts differs from the existing batch")
     if args.wire_api and manifest.get("wire_api") not in (None, args.wire_api):
         raise ValueError("--wire-api differs from the existing batch")
     planned = manifest.get("tasks", [])
@@ -304,6 +307,7 @@ def _stage(
                     arguments,
                     retry_delay=args.retry_delay,
                     stage=stage,
+                    max_attempts=batch._max_task_attempts(args),
                 ),
                 1,
             ):
