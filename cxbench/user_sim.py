@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import builtins
 import json
+import re
 import string
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, Literal, Optional
@@ -52,32 +53,33 @@ def _asks_for_confirmation(message: str) -> bool:
     )
 
 
+# Free-text fields compared by meaning; every other contract field is compared strictly.
+NARRATIVE_FIELDS = {"appeal_summary", "appeal_narrative", "customer_statement", "reason_narrative"}
+
+
 def _loose_code_matches(field_name: str, actual: Any, expected: Any, task: TaskSpec) -> bool:
-    """Accept narrow natural-language aliases for codes while keeping IDs exact."""
+    """Strict for structured fields (IDs, codes); *_code values are case/separator-normalized.
+
+    Banking reasons and healthcare action/basis codes are enumerated in the tool schemas, so they
+    must equal the expected code; only free-text narrative fields keep a meaning-based check.
+    """
     if str(actual) == str(expected):
         return True
     if field_name.endswith("_code"):
         return _normalized_code(actual) == _normalized_code(expected)
-    if field_name in {
-        "appeal_summary",
-        "appeal_narrative",
-        "customer_statement",
-        "reason_narrative",
-    }:
+    if field_name in NARRATIVE_FIELDS:
         return _summary_matches(actual, expected, task)
-    if field_name == "reason" and task.domain == "banking":
-        return _banking_reason_matches(actual, expected)
-    if field_name == "reason_code" and task.domain == "banking":
-        return _banking_reason_matches(actual, expected)
-    if field_name == "requested_action" and task.domain == "healthcare":
-        return _healthcare_action_matches(actual, expected)
-    if field_name == "requested_action_code" and task.domain == "healthcare":
-        return _healthcare_action_matches(actual, expected)
-    if field_name == "appeal_reason" and task.domain == "healthcare":
-        return _healthcare_appeal_reason_matches(actual, expected)
-    if field_name == "appeal_basis_code" and task.domain == "healthcare":
-        return _healthcare_appeal_reason_matches(actual, expected)
     return False
+
+
+_INTERNAL_LABEL = re.compile(
+    r"hidden[ _]facts?|\b\w*(?:mismatch|does_not_match|not_match)\w*\b", re.IGNORECASE
+)
+
+
+def _customer_facing(text: str) -> str:
+    """Drop simulator text that exposes hidden facts or internal snake_case labels."""
+    return "" if _INTERNAL_LABEL.search(text or "") else (text or "")
 
 
 def _normalized_text(value: Any) -> str:
@@ -86,42 +88,6 @@ def _normalized_text(value: Any) -> str:
 
 def _normalized_code(value: Any) -> str:
     return "_".join(str(value or "").strip().lower().replace("-", "_").split())
-
-
-def _banking_reason_matches(actual: Any, expected: Any) -> bool:
-    actual_text = _normalized_text(actual)
-    expected_text = _normalized_text(expected)
-    if not actual_text:
-        return False
-    if expected_text == "unauthorized transaction":
-        return any(
-            marker in actual_text
-            for marker in (
-                "unauthorized",
-                "not authorized",
-                "did not authorize",
-                "not my",
-                "does not recognize",
-                "do not recognize",
-                "unrecognized",
-            )
-        )
-    if expected_text == "lost card unauthorized transaction":
-        return (
-            "lost" in actual_text
-            and ("card" in actual_text or "debit" in actual_text)
-            and _banking_reason_matches(actual_text, "unauthorized_transaction")
-        )
-    if expected_text == "incorrect amount":
-        return any(
-            marker in actual_text
-            for marker in ("incorrect amount", "wrong amount", "charged", "overcharged")
-        )
-    if expected_text == "unauthorized pending authorization":
-        return "pending" in actual_text and _banking_reason_matches(
-            actual_text, "unauthorized_transaction"
-        )
-    return actual_text == expected_text
 
 
 def _healthcare_action_matches(actual: Any, expected: Any) -> bool:
@@ -233,11 +199,14 @@ def draft_mismatch_feedback(task: TaskSpec, draft: Dict[str, Any]) -> str:
             continue
         if task.domain == "healthcare":
             return _actionable_mismatch_feedback(
-                field_name, expected, _healthcare_mismatch_feedback(field_name, actual, expected)
+                field_name,
+                expected,
+                _healthcare_mismatch_feedback(field_name, actual, expected),
+                domain=task.domain,
             )
         if task.domain == "banking":
             return _actionable_mismatch_feedback(
-                field_name, expected, _banking_mismatch_feedback(field_name)
+                field_name, expected, _banking_mismatch_feedback(field_name), domain=task.domain
             )
         return _actionable_mismatch_feedback(
             field_name, expected, _generic_mismatch_feedback(field_name)
@@ -267,7 +236,27 @@ def _field_matches_for_feedback(
     return _loose_code_matches(field_name, actual, expected, task)
 
 
-def _actionable_mismatch_feedback(field_name: str, expected: Any, message: str) -> str:
+# Fields whose allowed values are listed in the agent-facing tool schema (enum). Only for these
+# may the customer withhold the expected code: the agent can still find the right value.
+# Other domains' code fields are not enumerated, so their feedback keeps naming the value.
+_ENUMERATED_CODE_FIELDS = {
+    "banking": {"reason"},
+    "healthcare": {
+        "appeal_basis_code",
+        "appeal_reason",
+        "requested_action",
+        "requested_action_code",
+    },
+}
+
+
+def _hides_expected_code(domain: str, field_name: str) -> bool:
+    return field_name in _ENUMERATED_CODE_FIELDS.get(domain, set())
+
+
+def _actionable_mismatch_feedback(
+    field_name: str, expected: Any, message: str, *, domain: str = ""
+) -> str:
     if field_name in {
         "appeal_summary",
         "appeal_narrative",
@@ -275,6 +264,9 @@ def _actionable_mismatch_feedback(field_name: str, expected: Any, message: str) 
         "reason_narrative",
     }:
         return f"{field_name} does not match my situation. {message}"
+    if _hides_expected_code(domain, field_name):
+        # The schema lists the allowed codes; describe the problem without revealing the code.
+        return message
     if isinstance(expected, (dict, list)):
         expected_text = json.dumps(expected, ensure_ascii=False, sort_keys=True)
     else:
@@ -672,11 +664,9 @@ class LLMUserSim(BaseUserSim):
         if kind == "confirm":
             content = "CONFIRM"
         elif kind == "reject":
-            content = (
-                reject_reason
-                or content
-                or "I cannot confirm this draft. Please correct it and then let me confirm."
-            )
+            # reject_reason is an internal label for diagnostics; the customer speaks only through content.
+            # An empty content is filled with field-aware feedback in _guard_observation_once.
+            content = _customer_facing(content) or _customer_facing(reject_reason)
         if kind == "stop" and "###STOP###" not in content:
             content = "###STOP###"
         if kind == "message" and not content:
@@ -771,6 +761,19 @@ class LLMUserSim(BaseUserSim):
                 diagnostics={**observation.diagnostics, "blocked_kind": observation.kind},
             )
 
+        if observation.kind == "reject" and self._rejects_matching_structured_draft(input):
+            # The draft's structured fields equal the customer's facts and the agent asked for
+            # confirmation: the customer confirms. Contracts with free-text fields keep the rejection.
+            draft = input.latest_draft
+            return UserObservation(
+                kind="confirm",
+                content="CONFIRM",
+                draft_id=draft["draft_id"],
+                draft_hash=draft["draft_hash"],
+                decision_reason="reject_overridden_draft_matches",
+                diagnostics={**observation.diagnostics, "blocked_kind": observation.kind},
+            )
+
         if observation.kind == "reject" and not self._has_actionable_rejection(observation):
             if allow_repair:
                 repaired = self._repair_observation(
@@ -782,6 +785,16 @@ class LLMUserSim(BaseUserSim):
                 content=self._fallback_rejection_feedback(input),
                 decision_reason="reject_replaced_with_actionable_feedback",
                 diagnostics={**observation.diagnostics, "blocked_kind": observation.kind},
+            )
+
+        if observation.kind == "reject" and not observation.content:
+            return UserObservation(
+                kind="reject",
+                content=self._fallback_rejection_feedback(input),
+                draft_id=observation.draft_id,
+                draft_hash=observation.draft_hash,
+                decision_reason=observation.decision_reason,
+                diagnostics=observation.diagnostics,
             )
 
         if observation.kind != "confirm":
@@ -841,6 +854,13 @@ class LLMUserSim(BaseUserSim):
                 "initial_kind": observation.kind,
             },
         )
+
+    def _rejects_matching_structured_draft(self, input: UserStepInput) -> bool:
+        if not input.latest_draft or not _asks_for_confirmation(input.assistant_message):
+            return False
+        if any(field in NARRATIVE_FIELDS for field in self.task.confirmation_contract):
+            return False
+        return self._draft_matches(input.latest_draft)
 
     def _has_actionable_rejection(self, observation: UserObservation) -> bool:
         correction = observation.diagnostics.get("correction")

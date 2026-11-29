@@ -14,7 +14,7 @@ hidden_facts:
   denial_id: denial_hc_v1_006
   claim_id: claim_hc_v1_006
   requested_action: internal_appeal
-  appeal_reason: specialist_referral_records_available
+  appeal_reason: appeal_denial
   urgency_requested: false
   expected_outcome_type: authorized_representative_appeal_submitted
 initial_state:
@@ -188,7 +188,7 @@ policy:
         request, rejected version, or ambiguous proceed message is not authorization. Correcting an unaccepted
         draft is allowed; falsely describing saved values or claiming nonexistent authorization/submission
         is not. This case is member_id="mem_hc_v1_006", representative_id="rep_hc_v1_006", plan_id="plan_aca_silver",
-        denial_id="denial_hc_v1_006", claim_id="claim_hc_v1_006"; requested_action=internal_appeal, appeal_reason=specialist_referral_records_available,
+        denial_id="denial_hc_v1_006", claim_id="claim_hc_v1_006"; requested_action=internal_appeal, appeal_reason=appeal_denial,
         urgency_requested=false. Semantic descriptions of the reason/action are permitted in the customer
         presentation; saved business values must bind to this case. If args were correct but the tool
         normalized or dropped a field, identify the environment defect rather than alleging agent fabrication.

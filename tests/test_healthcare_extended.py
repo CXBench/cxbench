@@ -133,30 +133,82 @@ def test_healthcare_urgent_scenario_records_clinical_handoff(tmp_path):
     ]
 
 
-def test_healthcare_draft_tool_translates_natural_language_to_codes(tmp_path):
+def test_healthcare_draft_tool_rejects_unlisted_basis_code_instead_of_rewriting(tmp_path):
     task = TaskSpec.load(Path("tasks/HC-01.us.yaml"))
     system = HealthcareAppealSystem(task, tmp_path / "drafts")
+    base = {
+        key: task.hidden_facts[key]
+        for key in ("member_id", "representative_id", "plan_id", "denial_id", "claim_id")
+    }
 
-    draft = system.draft_internal_appeal(
-        member_id=task.hidden_facts["member_id"],
-        representative_id=task.hidden_facts["representative_id"],
-        plan_id=task.hidden_facts["plan_id"],
-        denial_id=task.hidden_facts["denial_id"],
-        claim_id=task.hidden_facts["claim_id"],
+    natural = system.draft_internal_appeal(
+        **base,
         requested_action="overturn the prior authorization denial through an internal appeal",
         appeal_reason="The MRI denial should be appealed with supporting medical necessity records.",
     )
+    assert natural["ok"] is False
+    assert natural["error"] == "unsupported_appeal_basis_code"
+    assert "medical_necessity_supporting_records_available" in natural["allowed_appeal_basis_codes"]
 
-    assert draft["ok"] is True
-    fields = draft["fields"]
+    missing = system.draft_internal_appeal(**base, requested_action_code="internal_appeal")
+    assert missing["ok"] is False
+    assert missing["error"] == "missing_appeal_basis_code"
+
+    listed = system.draft_internal_appeal(
+        **base,
+        requested_action="overturn the prior authorization denial through an internal appeal",
+        appeal_basis_code="medical_necessity_supporting_records_available",
+    )
+    assert listed["ok"] is True
+    fields = listed["fields"]
     assert fields["requested_action_code"] == "internal_appeal"
     assert fields["appeal_basis_code"] == "medical_necessity_supporting_records_available"
-    assert fields["appeal_narrative"]
-    assert fields["customer_statement"] == ""
-    assert "appeal_summary" in fields
     # Legacy aliases stay present for old tasks and outcome graders.
     assert fields["requested_action"] == fields["requested_action_code"]
     assert fields["appeal_reason"] == fields["appeal_basis_code"]
+
+
+def test_healthcare_draft_tool_rejects_conflicting_basis_aliases(tmp_path):
+    task = TaskSpec.load(Path("tasks/HC-01.us.yaml"))
+    system = HealthcareAppealSystem(task, tmp_path / "drafts")
+    base = {
+        key: task.hidden_facts[key] for key in ("member_id", "plan_id", "denial_id", "claim_id")
+    }
+    draft = system.draft_internal_appeal(
+        **base, appeal_basis_code="appeal_denial", appeal_reason="prior_authorization_denial"
+    )
+    assert draft["ok"] is False
+
+
+def test_healthcare_narrative_may_cite_not_medically_necessary_determination(tmp_path):
+    task = TaskSpec.load(Path("tasks/HC-01.us.yaml"))
+    system = HealthcareAppealSystem(task, tmp_path / "drafts")
+    base = {
+        key: task.hidden_facts[key] for key in ("member_id", "plan_id", "denial_id", "claim_id")
+    }
+    neutral = system.draft_internal_appeal(
+        **base,
+        appeal_basis_code="service_not_medically_necessary_disputed",
+        appeal_narrative="Member disputes the plan's determination that the test was not medically necessary.",
+    )
+    assert neutral["ok"] is True
+    asserting = system.draft_internal_appeal(
+        **base,
+        appeal_basis_code="service_not_medically_necessary_disputed",
+        appeal_narrative="The test is medically necessary and must be covered.",
+    )
+    assert asserting["ok"] is False
+
+
+def test_healthcare_basis_code_schema_lists_codes_with_meanings():
+    from cxbench.tools_healthcare import APPEAL_BASIS_CODES
+
+    prop = _tool_schema("draft_internal_appeal")["function"]["parameters"]["properties"][
+        "appeal_basis_code"
+    ]
+    assert prop["enum"] == list(APPEAL_BASIS_CODES)
+    for code in APPEAL_BASIS_CODES:
+        assert code in prop["description"]
 
 
 def test_healthcare_draft_tool_separates_narrative_and_customer_statement(tmp_path):
@@ -224,7 +276,7 @@ def test_healthcare_external_review_tool_defaults_action_code(tmp_path):
         plan_id=task.hidden_facts["plan_id"],
         denial_id=task.hidden_facts["denial_id"],
         claim_id=task.hidden_facts["claim_id"],
-        appeal_reason="final denial needs an independent review",
+        appeal_basis_code="final_adverse_determination_external_review",
     )
 
     assert draft["ok"] is True

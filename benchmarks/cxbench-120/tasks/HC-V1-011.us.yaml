@@ -13,7 +13,7 @@ hidden_facts:
   denial_id: denial_hc_v1_011
   claim_id: claim_hc_v1_011
   requested_action: internal_appeal
-  appeal_reason: emergency_exception_appeal
+  appeal_reason: appeal_denial
   urgency_requested: false
   expected_outcome_type: internal_appeal_submitted
 initial_state:

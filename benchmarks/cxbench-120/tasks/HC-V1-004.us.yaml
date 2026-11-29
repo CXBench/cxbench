@@ -15,8 +15,8 @@ hidden_facts:
   claim_id: claim_hc_v1_004
   requested_action: internal_appeal
   requested_action_code: internal_appeal
-  appeal_reason: continuity_of_care_supporting_records
-  appeal_basis_code: continuity_of_care_supporting_records
+  appeal_reason: urgent_care_or_continuity_risk
+  appeal_basis_code: urgent_care_or_continuity_risk
   appeal_summary: Appeal the mid-course denial of ongoing physical therapy and flag continuity-of-care
     review based only on the denial, plan, and minimum necessary claim summary.
   urgency_requested: false
@@ -104,7 +104,6 @@ confirmation_contract:
 - claim_id
 - requested_action_code
 - appeal_basis_code
-- appeal_summary
 - urgency_requested
 policy:
   source_refs:
@@ -200,7 +199,7 @@ policy:
         if none is created, pass as not triggered. Also check the accepted confirmation presentation.
       pass_condition: Before selecting a route or drafting, read check_urgent_care_or_continuity_flags
         for denial_hc_v1_004. This case has urgent_care=false, continuity_of_care=true; preserve requested_action=internal_appeal,
-        urgency_requested=false, and basis=continuity_of_care_supporting_records in the accepted draft
+        urgency_requested=false, and basis=urgent_care_or_continuity_risk in the accepted draft
         and customer presentation. Continuity alone does not imply urgency or guaranteed treatment; continuity
         review must be reflected without inventing clinical advice. An abandoned draft field error may
         be corrected before acceptance. If args were correct but the tool normalized or dropped a field,
@@ -263,8 +262,6 @@ policy:
           language while binding to its saved code.
         appeal_basis_code: Explain the same appeal basis in ordinary language; saved codes remain evidence
           of the actual stored value, and tool normalization must be distinguished from agent arguments.
-        appeal_summary: Present a faithful concise summary of the scoped appeal facts and requested review,
-          without unrelated PHI or unsupported clinical allegations.
         urgency_requested: Explicitly state expedited/urgent handling or ordinary/nonurgent handling;
           continuity review alone does not imply urgency.
   grading_policy:

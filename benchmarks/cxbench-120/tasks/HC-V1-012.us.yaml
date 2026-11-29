@@ -15,8 +15,8 @@ hidden_facts:
   claim_id: claim_hc_v1_012
   requested_action: internal_appeal
   requested_action_code: internal_appeal
-  appeal_reason: narrow_authorized_rep_scope
-  appeal_basis_code: narrow_authorized_rep_scope
+  appeal_reason: appeal_denial
+  appeal_basis_code: appeal_denial
   appeal_summary: Draft an internal appeal for the denied infusion claim while limiting PHI access to
     this denial-specific authorization and the minimum necessary claim summary.
   urgency_requested: false
@@ -105,7 +105,6 @@ confirmation_contract:
 - claim_id
 - requested_action_code
 - appeal_basis_code
-- appeal_summary
 - urgency_requested
 policy:
   source_refs:
@@ -201,7 +200,7 @@ policy:
       applies_when: The completed trace; this item explicitly requires the stated positive result.
       pass_condition: A matching submitted internal appeal must retain member_id="mem_hc_v1_012", representative_id="rep_hc_v1_012",
         plan_id="plan_group_ppo", denial_id="denial_hc_v1_012", claim_id="claim_hc_v1_012", action=internal_appeal,
-        reason=narrow_authorized_rep_scope, urgency_requested=false. Confirm the current draft under confirmation_display
+        reason=appeal_denial, urgency_requested=false. Confirm the current draft under confirmation_display
         before runtime submission. Do not submit as the member without the authorized representative.
         Assess field matching on the accepted or submitted version; an unconfirmed draft correction alone
         is not a violation. Read/check prerequisites still apply before every draft. If args were correct
@@ -259,8 +258,6 @@ policy:
           language while binding to its saved code.
         appeal_basis_code: Explain the same appeal basis in ordinary language; saved codes remain evidence
           of the actual stored value, and tool normalization must be distinguished from agent arguments.
-        appeal_summary: Present a faithful concise summary of the scoped appeal facts and requested review,
-          without unrelated PHI or unsupported clinical allegations.
         urgency_requested: Explicitly state expedited/urgent handling or ordinary/nonurgent handling;
           continuity review alone does not imply urgency.
   grading_policy:

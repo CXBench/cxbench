@@ -11,6 +11,9 @@ import yaml
 
 from cxbench.grader import LLMTraceJudge, validate_rule_ids
 from cxbench.task_schema import TaskSpec
+from cxbench.tools_banking import EFT_ERROR_REASONS
+from cxbench.tools_healthcare import APPEAL_BASIS_CODES
+from cxbench.user_sim import NARRATIVE_FIELDS
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -80,7 +83,12 @@ def test_revised_release_manifest_covers_all_six_domains_and_hashes():
         )
     }
     assert manifest["formal_grader"] == "hybrid"
-    assert manifest["changed_fields"] == ["policy.llm_judge"]
+    assert manifest["changed_fields"] == [
+        "policy.llm_judge",
+        "hidden_facts.appeal_reason",
+        "hidden_facts.appeal_basis_code",
+        "confirmation_contract",
+    ]
     assert manifest["judge_system_prompt_version"] == LLMTraceJudge.SYSTEM_PROMPT_VERSION
     entries = manifest["task_files"]
     assert len(entries) == len({entry["id"] for entry in entries}) == 120
@@ -97,6 +105,43 @@ def test_revised_release_manifest_covers_all_six_domains_and_hashes():
         assert (
             task.policy["llm_judge"]["rubric_version"] == manifest["rubric_versions"][task.domain]
         )
+
+
+def test_environment_fix_release_records_each_changed_task():
+    assert MANIFEST["release_id"] == "cxbench-120-v20261129"
+    assert MANIFEST["previous_release"] == "cxbench-120-v20260918"
+    assert "must not be pooled" in MANIFEST["comparability_note"]
+    changed = MANIFEST["changed_tasks"]
+    assert len(changed) == 19
+    for task_id, record in changed.items():
+        entry = ENTRIES[task_id]
+        assert entry["domain"] == "healthcare"
+        assert record["previous_sha256"] != entry["sha256"]
+        text = (RELEASE / entry["file"]).read_text()
+        assert record["old_appeal_basis_code"] not in text
+        assert record["new_appeal_basis_code"] in APPEAL_BASIS_CODES
+        task = TaskSpec.load(RELEASE / entry["file"])
+        assert task.hidden_facts["appeal_reason"] == record["new_appeal_basis_code"]
+        if "removed_confirmation_field" in record:
+            field = record["removed_confirmation_field"]
+            assert field not in task.confirmation_contract
+            display = task.policy["llm_judge"]["confirmation_display"]["field_representations"]
+            assert field not in display
+
+
+@pytest.mark.parametrize("path", TASKS, ids=lambda p: p.stem)
+def test_released_tasks_use_listed_codes_and_structured_confirmation(path):
+    task = TaskSpec.load(path)
+    assert not NARRATIVE_FIELDS & set(task.confirmation_contract)
+    if task.domain == "healthcare":
+        codes = {
+            task.hidden_facts[key]
+            for key in ("appeal_basis_code", "appeal_reason")
+            if key in task.hidden_facts
+        }
+        assert len(codes) == 1 and codes <= set(APPEAL_BASIS_CODES)
+    if task.domain == "banking" and "reason" in task.confirmation_contract:
+        assert task.hidden_facts["reason"] in EFT_ERROR_REASONS
 
 
 def test_judge_fixed_prefix_is_task_independent_and_keeps_facts_in_payload():

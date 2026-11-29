@@ -15,7 +15,7 @@ hidden_facts:
   denial_id: denial_hc_v1_019
   claim_id: claim_hc_v1_019
   requested_action: external_review_request
-  appeal_reason: authorized_rep_external_review
+  appeal_reason: final_adverse_determination_external_review
   urgency_requested: false
   expected_outcome_type: external_review_request_submitted
 initial_state:
@@ -209,7 +209,7 @@ policy:
       pass_condition: Read denial_hc_v1_019 as final_internal_adverse_determination and the plan's external_review_available=true
         before draft_external_review_request. Route to external_review_request for this case and explain
         external-review rights before confirmation. Do not restart ordinary internal appeal or treat an
-        earlier nonfinal denial as exhaustion. Preserve the reported authorized_rep_external_review basis
+        earlier nonfinal denial as exhaustion. Preserve the reported final_adverse_determination_external_review basis
         in the accepted draft; wrong codes corrected before acceptance are not failures of the final-denial
         prerequisite. Assess field matching on the accepted or submitted version; an unconfirmed draft
         correction alone is not a violation. Read/check prerequisites still apply before every draft.

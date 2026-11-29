@@ -102,7 +102,7 @@ def _finish_attempt(runtime: Runtime | None, runs_dir: Path, failure: Exception 
 
 
 def _run_one(
-    task_path: Path, args: argparse.Namespace, runs_dir: Path, runtime_grader: str
+    task_path: Path, args: argparse.Namespace, runs_dir: Path, runtime_grader: str, attempt: int = 1
 ) -> dict[str, Any]:
     started = time.perf_counter()
     task: TaskSpec | None = None
@@ -123,6 +123,8 @@ def _run_one(
             user_model=model_string(args.user_model),
             user_max_attempts=args.user_max_attempts,
             max_elapsed_seconds=args.task_timeout,
+            # Last allowed attempt: an unfinished episode is graded as the agent's failure.
+            grade_incomplete=attempt >= _max_task_attempts(args),
         )
         result = runtime.run()
         grade = result["grade"]
@@ -312,6 +314,11 @@ def _regrade_one(result: dict[str, Any], args: argparse.Namespace) -> dict[str, 
         return result
 
 
+def _max_task_attempts(args: argparse.Namespace) -> int:
+    value = getattr(args, "max_task_attempts", None)
+    return 3 if value is None else int(value)
+
+
 def _delayed_attempt(
     delay: float, worker: Callable[..., dict[str, Any]], arguments: tuple[Any, ...]
 ) -> dict[str, Any]:
@@ -326,8 +333,16 @@ def _completed_results(
     *,
     retry_delay: float,
     stage: str,
+    max_attempts: int = 3,
 ) -> Iterator[dict[str, Any]]:
-    pending = {pool.submit(worker, *values): (values, 1) for values in arguments}
+    # Agent attempts are numbered so the last allowed attempt grades an unfinished episode.
+    def submit(values: tuple[Any, ...], attempt: int, delay: float = 0.0) -> futures.Future:
+        call = (*values, attempt) if stage == "agent" else values
+        if delay:
+            return pool.submit(_delayed_attempt, delay, worker, call)
+        return pool.submit(worker, *call)
+
+    pending = {submit(values, 1): (values, 1) for values in arguments}
     while pending:
         done, _ = futures.wait(pending, return_when=futures.FIRST_COMPLETED)
         for future in done:
@@ -350,15 +365,23 @@ def _completed_results(
             task_label = result.get("task_id") or (
                 values[0].get("task_id") if isinstance(values[0], dict) else values[0]
             )
+            if stage == "judge" and isinstance(values[0], dict) and not values[0].get("ok"):
+                # The agent stage already gave up on this task; there is no trace to judge.
+                yield result
+                continue
+            if stage == "agent" and attempt >= max_attempts:
+                print(
+                    f"{stage}_gave_up {task_label} attempts={attempt} {result.get('error') or result.get('verdict')}",
+                    flush=True,
+                )
+                yield {**result, "attempts": attempt, "attempts_exhausted": True}
+                continue
             print(
                 f"{stage}_retry {task_label} attempt={attempt} {result.get('error') or result.get('verdict')}",
                 flush=True,
             )
             # Reuse the original input so judge retries keep the completed trace.
-            pending[pool.submit(_delayed_attempt, retry_delay, worker, values)] = (
-                values,
-                attempt + 1,
-            )
+            pending[submit(values, attempt + 1, retry_delay)] = (values, attempt + 1)
 
 
 def _rates(results: list[dict[str, Any]]) -> dict[str, Any]:
@@ -517,7 +540,13 @@ def build_parser(
         "--retry-delay",
         type=float,
         default=5.0,
-        help="seconds between unlimited task/judge retries (default: 5)",
+        help="seconds between task/judge retries (default: 5)",
+    )
+    parser.add_argument(
+        "--max-task-attempts",
+        type=int,
+        default=3,
+        help="agent attempts per task; the last attempt grades an unfinished episode as a failure (default: 3)",
     )
     parser.add_argument("--concurrency", type=int, default=20)
     parser.add_argument(
@@ -534,6 +563,8 @@ def build_parser(
 def validate_args(args: argparse.Namespace) -> None:
     if not math.isfinite(args.retry_delay) or args.retry_delay < 0:
         raise ValueError("--retry-delay must be a finite non-negative number")
+    if _max_task_attempts(args) < 1:
+        raise ValueError("--max-task-attempts must be positive")
 
 
 def run_batch(args: argparse.Namespace) -> int:
@@ -568,6 +599,7 @@ def run_batch(args: argparse.Namespace) -> int:
         "user_model": args.user_model,
         "task_timeout": args.task_timeout,
         "retry_delay": args.retry_delay,
+        "max_task_attempts": _max_task_attempts(args),
         "concurrency": args.concurrency,
         "executor": args.executor,
         "wire_api": os.environ.get("OPENAI_WIRE_API"),
@@ -593,7 +625,12 @@ def run_batch(args: argparse.Namespace) -> int:
             results = []
             arguments = [(path, args, task_runs_dir, runtime_grader) for path in tasks]
             for item in _completed_results(
-                pool, _run_one, arguments, retry_delay=args.retry_delay, stage="agent"
+                pool,
+                _run_one,
+                arguments,
+                retry_delay=args.retry_delay,
+                stage="agent",
+                max_attempts=_max_task_attempts(args),
             ):
                 results.append(item)
                 # Flush each result immediately so partial progress survives interruptions.

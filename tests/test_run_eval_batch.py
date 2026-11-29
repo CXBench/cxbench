@@ -46,43 +46,66 @@ def _collect(worker, arguments, *, stage="agent", retry_delay=0):
         )
 
 
-def _process_retry_worker(state_path):
-    attempt = int(state_path.read_text()) + 1 if state_path.exists() else 1
+def _process_retry_worker(state_path, attempt):
     state_path.write_text(str(attempt))
     return {
         "task_id": "process-task",
-        "ok": attempt > 3,
-        "verdict": "fail" if attempt > 3 else "error",
+        "ok": attempt >= 3,
+        "verdict": "fail" if attempt >= 3 else "error",
     }
 
 
-def test_execution_errors_and_timeouts_retry_until_a_valid_fail(monkeypatch, tmp_path):
+def test_execution_errors_and_timeouts_retry_until_the_last_attempt_grades(monkeypatch, tmp_path):
     task = SimpleNamespace(id="task-1", domain="banking", scenario="test")
     monkeypatch.setattr(batch.TaskSpec, "load", lambda _: task)
     attempts = []
 
-    def run():
-        attempts.append(1)
-        if len(attempts) < 5:
-            raise ConnectionError("temporary provider failure")
-        if len(attempts) < 7:
-            raise batch.RuntimeTimeoutError("temporary timeout")
-        return {
-            "run_dir": str(tmp_path),
-            "grade": {"verdict": "fail", "outcome_pass": False, "process_pass": False},
-        }
+    def make_runtime(**kwargs):
+        attempts.append(kwargs["grade_incomplete"])
 
-    monkeypatch.setattr(batch, "Runtime", lambda **_: SimpleNamespace(run=run))
+        def run():
+            if len(attempts) == 1:
+                raise ConnectionError("temporary provider failure")
+            if len(attempts) == 2:
+                raise batch.RuntimeTimeoutError("temporary timeout")
+            return {
+                "run_dir": str(tmp_path),
+                "grade": {"verdict": "fail", "outcome_pass": False, "process_pass": False},
+            }
+
+        return SimpleNamespace(run=run)
+
+    monkeypatch.setattr(batch, "Runtime", make_runtime)
     results = _collect(batch._run_one, [(tmp_path / "task.yaml", _args(), tmp_path, "rule")])
 
-    assert len(attempts) == 7
+    # Only the third (last allowed) attempt grades an unfinished episode instead of raising.
+    assert attempts == [False, False, True]
     assert len(results) == 1
-    assert results[0]["attempts"] == 7
+    assert results[0]["attempts"] == 3
     assert results[0]["ok"] is True
     assert results[0]["verdict"] == "fail"
-    assert results[0]["outcome_pass"] is False
-    assert results[0]["process_pass"] is False
     assert results[0]["error"] is None
+
+
+def test_agent_stage_gives_up_after_max_attempts(monkeypatch, tmp_path):
+    task = SimpleNamespace(id="task-1", domain="banking", scenario="test")
+    monkeypatch.setattr(batch.TaskSpec, "load", lambda _: task)
+    calls = []
+
+    def make_runtime(**kwargs):
+        def run():
+            calls.append(1)
+            raise ConnectionError("still failing")
+
+        return SimpleNamespace(run=run)
+
+    monkeypatch.setattr(batch, "Runtime", make_runtime)
+    results = _collect(batch._run_one, [(tmp_path / "task.yaml", _args(), tmp_path, "rule")])
+
+    assert len(calls) == 3
+    assert results[0]["ok"] is False
+    assert results[0]["attempts_exhausted"] is True
+    assert results[0]["attempts"] == 3
 
 
 def test_judge_retries_keep_the_original_trace(monkeypatch, tmp_path):
@@ -130,16 +153,16 @@ def test_retries_only_failed_tasks_and_honors_delay(monkeypatch):
     delays = []
     monkeypatch.setattr(batch.time, "sleep", delays.append)
 
-    def worker(name):
+    def worker(name, attempt):
         attempts[name] += 1
-        if name == "retry" and attempts[name] < 4:
+        if name == "retry" and attempts[name] < 3:
             raise ConnectionError("temporary failure")
         return {"task_id": name, "ok": True, "verdict": "fail"}
 
     results = _collect(worker, [("ready",), ("retry",)], retry_delay=0.25)
 
-    assert attempts == {"ready": 1, "retry": 4}
-    assert delays == [0.25] * 3
+    assert attempts == {"ready": 1, "retry": 3}
+    assert delays == [0.25] * 2
     assert len(results) == 2
 
 
@@ -152,14 +175,14 @@ def test_process_workers_retry_without_network(tmp_path):
             )
         )
 
-    assert state_path.read_text() == "4"
-    assert results == [{"task_id": "process-task", "ok": True, "verdict": "fail", "attempts": 4}]
+    assert state_path.read_text() == "3"
+    assert results == [{"task_id": "process-task", "ok": True, "verdict": "fail", "attempts": 3}]
 
 
 def test_keyboard_interrupt_stops_retrying():
     attempts = []
 
-    def worker(name):
+    def worker(name, attempt):
         attempts.append(name)
         raise KeyboardInterrupt
 
@@ -290,7 +313,7 @@ def test_same_provider_hybrid_retries_judge_without_rerunning_agent(monkeypatch,
     agent_calls = []
     judge_calls = []
 
-    def worker(task_path, args, runs_dir, runtime_grader):
+    def worker(task_path, args, runs_dir, runtime_grader, attempt=1):
         agent_calls.append(task_path)
         assert runtime_grader == "rule"
         run_dir = runs_dir / "task-1"
@@ -498,7 +521,7 @@ def test_judge_transport_failure_does_not_restart_or_remove_the_completed_trace(
     assert original["ok"] is True
 
 
-def _process_transport_failure():
+def _process_transport_failure(attempt=1):
     raise batch.ProviderTransportError("SSL request retries exhausted")
 
 

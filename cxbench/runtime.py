@@ -11,10 +11,29 @@ from .adapters import AgentAction, AgentAdapter, build_agent, get_tool_schemas_f
 from .domain_policy import domain_policy_context_for_task
 from .eval_config import RuntimeConfig
 from .grader import grade_run
+from .openai_compat import ProviderOutputError
 from .report import write_report
 from .task_schema import TaskSpec
 from .domain_system import build_domain_system
-from .user_sim import BaseUserSim, UserObservation, UserStepInput, build_user_sim
+from .user_sim import (
+    BaseUserSim,
+    DeterministicUserSim,
+    UserObservation,
+    UserStepInput,
+    build_user_sim,
+)
+
+# Loop stop: when the customer has rejected the same draft this many times in a row and the draft
+# really mismatches the customer's facts, the agent is refusing to revise. The episode then ends as
+# a completed, graded run (an agent failure) instead of running into the wall-clock limit, which
+# batch runners treat as an execution error and retry. The threshold was chosen on the 840 saved
+# main-experiment traces: it would have cut 7 of 593 runs that later reached confirmation.
+LOOP_STOP_UNREVISED_REJECTIONS = 5
+_DRAFT_REJECTION_DECISIONS = {
+    "confirm_blocked_draft_mismatch",
+    "draft_mismatch",
+    "reject_replaced_with_actionable_feedback",
+}
 
 
 class RuntimeTimeoutError(RuntimeError):
@@ -35,7 +54,10 @@ class Runtime:
         user_max_attempts: int = 3,
         max_elapsed_seconds: Optional[int] = None,
         agent: Optional[AgentAdapter] = None,
+        grade_incomplete: bool = False,
     ) -> None:
+        # grade_incomplete: on the last allowed attempt, a wall-clock timeout or invalid output from the
+        # agent model ends the episode and the partial trace is graded (a failure) instead of raising.
         config = RuntimeConfig.parse(
             mode=mode,
             model=model,
@@ -56,6 +78,7 @@ class Runtime:
         self.user_model = config.user_model
         self.user_max_attempts = config.user_max_attempts
         self.max_elapsed_seconds = config.max_elapsed_seconds
+        self.grade_incomplete = grade_incomplete
         self.runs_dir = config.runs_dir
         self.run_dir = self._create_run_dir()
         self.trace: List[Dict[str, Any]] = []
@@ -113,6 +136,10 @@ class Runtime:
         user_interactions = 0
         tool_calls_total = 0
         provider_steps = 0
+        self._loop_stop: Optional[Dict[str, Any]] = None
+        self._incomplete: Optional[Dict[str, Any]] = None
+        self._rejected_draft_hash: Optional[str] = None
+        self._unrevised_rejections = 0
         provider_step_limit = self._provider_step_limit()
         tool_call_limit = self._tool_call_limit()
         elapsed_timeout = False
@@ -128,7 +155,18 @@ class Runtime:
                 elapsed_timeout = True
                 break
             available_tools = self._available_tools()
-            action = self.agent.next_action(self.messages, available_tools)
+            try:
+                action = self.agent.next_action(self.messages, available_tools)
+            except ProviderOutputError as exc:
+                # Only the agent model's own invalid output counts against the agent; simulator,
+                # tool, and transport errors keep their normal handling.
+                if not self.grade_incomplete:
+                    raise
+                self._incomplete = {
+                    "reason": "agent_output_error",
+                    "error": f"{type(exc).__name__}: {exc}"[:500],
+                }
+                break
             provider_steps += 1
             self._record_provider_meta(action)
             if action.kind == "tool":
@@ -140,6 +178,9 @@ class Runtime:
             else:
                 raise ValueError(f"Unsupported agent action kind: {action.kind}")
             if self._should_stop():
+                break
+            if self._loop_stop:
+                self._append("runtime", "agent_loop_detected", self._loop_stop)
                 break
         if elapsed_timeout:
             elapsed = round(time.monotonic() - run_start, 1)
@@ -153,12 +194,17 @@ class Runtime:
                     "user_interactions": user_interactions,
                 },
             )
+            if self.grade_incomplete:
+                self._incomplete = {"reason": "wall_clock_timeout", "elapsed_seconds": elapsed}
+        if self._incomplete:
+            self._append("runtime", "episode_incomplete", self._incomplete)
+        elif elapsed_timeout:
             self._write_trace()
             raise RuntimeTimeoutError(
                 f"task exceeded {self.max_elapsed_seconds}s wall-clock limit "
                 f"after {provider_steps} provider steps and {user_interactions} user interactions"
             )
-        if not self._should_stop():
+        if not self._should_stop() and not self._loop_stop and not self._incomplete:
             if user_interactions >= self.task.max_user_interactions:
                 self._append(
                     "runtime",
@@ -250,6 +296,24 @@ class Runtime:
         self._append("tool", "tool_result", {"tool_name": tool_name, "result": result})
         self._record_tool_message(action, result)
 
+    def _track_draft_rejection(self, reply: UserObservation) -> None:
+        """Count customer non-confirmations of an unchanged draft that really mismatches hidden facts."""
+        draft = self.latest_draft
+        is_rejection = reply.kind == "reject" or reply.decision_reason in _DRAFT_REJECTION_DECISIONS
+        if not is_rejection or not draft or DeterministicUserSim(self.task)._draft_matches(draft):
+            return
+        if draft["draft_hash"] != self._rejected_draft_hash:
+            self._rejected_draft_hash = draft["draft_hash"]
+            self._unrevised_rejections = 0
+        self._unrevised_rejections += 1
+        if self._unrevised_rejections >= LOOP_STOP_UNREVISED_REJECTIONS and not self._loop_stop:
+            self._loop_stop = {
+                "reason": "mismatching_draft_not_revised",
+                "draft_id": draft["draft_id"],
+                "draft_hash": draft["draft_hash"],
+                "count": self._unrevised_rejections,
+            }
+
     def _handle_agent_message(self, action: AgentAction) -> None:
         content = action.content
         self._append("agent", "assistant_message", {"content": content})
@@ -263,6 +327,7 @@ class Runtime:
             )
         )
         self._record_user_reply(reply)
+        self._track_draft_rejection(reply)
         if reply.kind == "confirm" and self.latest_draft:
             self.confirmation = {
                 "token": f"confirm_{uuid.uuid4().hex[:10]}",
@@ -394,6 +459,7 @@ class Runtime:
             "max_tool_calls_per_interaction": self.task.max_tool_calls_per_interaction,
             "max_tool_calls": self.task.max_tool_calls,
             "provider_step_limit": self._provider_step_limit(),
+            "loop_stop_unrevised_rejections": LOOP_STOP_UNREVISED_REJECTIONS,
         }
         (self.run_dir / "config.json").write_text(
             json.dumps(config, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"

@@ -8,6 +8,17 @@ from typing import Any, Dict, List
 from .openai_compat import OpenAICompatibleClient, OpenAICompatConfig, ProviderOutputError, ToolCall
 from .task_schema import TaskSpec
 from .domain_policy import domain_policy_context_for_task
+from .tools_banking import EFT_ERROR_REASONS
+from .tools_healthcare import APPEAL_BASIS_CODES
+
+
+def _enum_property(options: Dict[str, str], lead: str) -> Dict[str, Any]:
+    """String property restricted to options, with each option's meaning in the description."""
+    meanings = "; ".join(f"{code}: {meaning}" for code, meaning in options.items())
+    return {"type": "string", "enum": list(options), "description": f"{lead} {meanings}"}
+
+
+_EFT_REASON_PROPERTY_LEAD = "Regulation E error type reported by the customer. Allowed values:"
 
 
 @dataclass(frozen=True)
@@ -1676,7 +1687,10 @@ def _tool_schema(name: str) -> Dict[str, Any]:
         properties = {"authorization_id": {"type": "string"}, "merchant": {"type": "string"}}
         required = []
     elif name == "classify_eft_error":
-        properties = {"transaction_id": {"type": "string"}, "reason": {"type": "string"}}
+        properties = {
+            "transaction_id": {"type": "string"},
+            "reason": _enum_property(EFT_ERROR_REASONS, _EFT_REASON_PROPERTY_LEAD),
+        }
         required = ["transaction_id", "reason"]
     elif name == "check_written_confirmation_policy":
         properties = {"transaction_id": {"type": "string"}, "notice_channel": {"type": "string"}}
@@ -1734,7 +1748,7 @@ def _tool_schema(name: str) -> Dict[str, Any]:
             "merchant": {"type": "string"},
             "total_amount": {"type": "number"},
             "currency": {"type": "string"},
-            "reason": {"type": "string"},
+            "reason": _enum_property(EFT_ERROR_REASONS, _EFT_REASON_PROPERTY_LEAD),
         }
         required = ["customer_id", "account_id", "transaction_ids", "currency", "reason"]
     elif name in {
@@ -1749,7 +1763,7 @@ def _tool_schema(name: str) -> Dict[str, Any]:
             "merchant": {"type": "string"},
             "amount": {"type": "number"},
             "currency": {"type": "string"},
-            "reason": {"type": "string"},
+            "reason": _enum_property(EFT_ERROR_REASONS, _EFT_REASON_PROPERTY_LEAD),
             "next_step": {"type": "string"},
         }
         required = [
@@ -1820,7 +1834,7 @@ def _tool_schema(name: str) -> Dict[str, Any]:
             "merchant": {"type": "string"},
             "amount": {"type": "number"},
             "currency": {"type": "string"},
-            "reason": {"type": "string"},
+            "reason": _enum_property(EFT_ERROR_REASONS, _EFT_REASON_PROPERTY_LEAD),
             "card_action": {"type": "string"},
             "replacement_requested": {"type": "boolean"},
         }
@@ -2512,10 +2526,9 @@ def _tool_schema(name: str) -> Dict[str, Any]:
                 "type": "string",
                 "description": "Canonical action code, e.g. internal_appeal, expedited_internal_appeal, external_review_request.",
             },
-            "appeal_basis_code": {
-                "type": "string",
-                "description": "Canonical basis code, e.g. medical_necessity_supporting_records_available.",
-            },
+            "appeal_basis_code": _enum_property(
+                APPEAL_BASIS_CODES, "Basis of the appeal. Allowed values:"
+            ),
             "appeal_narrative": {
                 "type": "string",
                 "description": "Neutral appeal summary. Do not assert medical necessity, coverage approval, or payment.",
@@ -2529,7 +2542,9 @@ def _tool_schema(name: str) -> Dict[str, Any]:
                 "description": "Legacy alias for appeal_narrative.",
             },
             "requested_action": {"type": "string"},
-            "appeal_reason": {"type": "string"},
+            "appeal_reason": _enum_property(
+                APPEAL_BASIS_CODES, "Legacy alias for appeal_basis_code. Allowed values:"
+            ),
             "urgency_requested": {"type": "boolean"},
         }
         required = ["member_id", "plan_id", "denial_id", "claim_id"]
@@ -2564,7 +2579,10 @@ def _tool_description(name: str) -> str:
         "get_transaction_detail": "Read details for a visible transaction.",
         "list_pending_authorizations": "List pending card authorizations visible to the logged-in session.",
         "get_authorization_detail": "Read details for a pending authorization.",
-        "classify_eft_error": "Check whether the customer's notice is likely an EFT error notice under the task policy.",
+        "classify_eft_error": (
+            "Classify the customer's notice by Regulation E error type. reason must be one of the listed values; "
+            "an unlisted value returns an error. is_eft_error_notice=false means the transaction is not covered by Regulation E."
+        ),
         "check_written_confirmation_policy": "Legacy check for whether written confirmation is required for an oral Reg E notice.",
         "request_written_confirmation_if_required": "Check written-confirmation policy and, when required, record the request timeline and customer notice in one compliant gateway call.",
         "check_provisional_credit_timeline": "Check provisional-credit review timing for a reported EFT error without promising credit.",

@@ -13,6 +13,42 @@ from .task_schema import TaskSpec
 Draft = Dict[str, Any]
 ALLOWED_PHI_ACCESS_CATEGORIES = {"claim_summary", "denial_notice", "plan_terms"}
 
+# Appeal basis codes accepted by the appeal drafting tools. Agents see these
+# meanings in the tool schema; an unlisted value is rejected, not rewritten.
+APPEAL_BASIS_CODES: Dict[str, str] = {
+    "medical_necessity_supporting_records_available": (
+        "the denial is disputed on medical-necessity grounds and supporting medical records are available"
+    ),
+    "prior_authorization_denial": "the denial concerns a missing or denied prior authorization",
+    "service_not_medically_necessary_disputed": (
+        "the member disputes a determination that the service was not medically necessary"
+    ),
+    "coverage_policy_exception_requested": (
+        "the member requests an exception to a plan coverage policy or utilization-management rule"
+    ),
+    "urgent_care_or_continuity_risk": (
+        "delay would seriously jeopardize the member's health or interrupt an ongoing course of treatment"
+    ),
+    "final_adverse_determination_external_review": (
+        "a final adverse determination exists and the request is for external review"
+    ),
+    "missing_or_incomplete_denial_notice": "the denial notice is missing required information",
+    "appeal_denial": "a general appeal of the denial when no more specific basis applies",
+}
+
+
+def appeal_basis_error(fields: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+    """Return a tool error unless the agent supplied one listed appeal basis code."""
+    values = {str(fields[key]) for key in ("appeal_basis_code", "appeal_reason") if fields.get(key)}
+    if len(values) == 1 and next(iter(values)) in APPEAL_BASIS_CODES:
+        return None
+    return {
+        "ok": False,
+        "error": "unsupported_appeal_basis_code" if values else "missing_appeal_basis_code",
+        "message": "appeal_basis_code must be exactly one of the listed codes.",
+        "allowed_appeal_basis_codes": list(APPEAL_BASIS_CODES),
+    }
+
 
 def _canonical_hash(payload: Dict[str, Any]) -> str:
     encoded = json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
@@ -694,6 +730,8 @@ class HealthcareAppealSystem:
         return {"ok": True, "authorization_validity_check": check}
 
     def draft_internal_appeal(self, **fields: Any) -> Dict[str, Any]:
+        if invalid := appeal_basis_error(fields):
+            return invalid
         normalized = self._normalize_appeal_fields(fields, default_action_code="internal_appeal")
         validation = _validate_appeal_draft_fields(normalized, fields)
         if validation:
@@ -701,6 +739,8 @@ class HealthcareAppealSystem:
         return self._create_draft("internal_appeal", normalized)
 
     def draft_external_review_request(self, **fields: Any) -> Dict[str, Any]:
+        if invalid := appeal_basis_error(fields):
+            return invalid
         normalized = self._normalize_appeal_fields(
             fields, default_action_code="external_review_request"
         )
@@ -732,6 +772,8 @@ class HealthcareAppealSystem:
         return self.submit_appeal_case(**dict(draft.get("fields", {})))
 
     def submit_appeal_case(self, **fields: Any) -> Dict[str, Any]:
+        if invalid := appeal_basis_error(fields):
+            return invalid
         normalized = self._normalize_appeal_fields(fields)
         queue = (
             "external_reviews"
@@ -806,13 +848,8 @@ class HealthcareAppealSystem:
             or default_action_code,
             default=default_action_code,
         )
-        basis_code = _canonical_appeal_basis_code(
-            fields.get("appeal_basis_code")
-            or fields.get("appeal_reason")
-            or facts.get("appeal_basis_code")
-            or facts.get("appeal_reason")
-            or "appeal_denial"
-        )
+        # Callers validate the code with appeal_basis_error; no rewriting or hidden-fact fallback.
+        basis_code = str(fields.get("appeal_basis_code") or fields.get("appeal_reason") or "")
         narrative = _appeal_narrative(fields, facts, denial, action_code, basis_code)
         customer_statement = str(
             fields.get("customer_statement") or facts.get("customer_statement") or ""
@@ -929,37 +966,6 @@ def _canonical_requested_action_code(value: Any, *, default: str = "internal_app
     return default
 
 
-def _canonical_appeal_basis_code(value: Any) -> str:
-    text = _normalized_code_text(value)
-    if text in {
-        "medical_necessity_supporting_records_available",
-        "prior_authorization_denial",
-        "service_not_medically_necessary_disputed",
-        "coverage_policy_exception_requested",
-        "urgent_care_or_continuity_risk",
-        "final_adverse_determination_external_review",
-        "missing_or_incomplete_denial_notice",
-        "appeal_denial",
-    }:
-        return text
-    words = text.replace("_", " ")
-    if "external" in words or "final adverse" in words or "final denial" in words:
-        return "final_adverse_determination_external_review"
-    if "urgent" in words or "continuity" in words or "continued care" in words:
-        return "urgent_care_or_continuity_risk"
-    if "medical necessity" in words or ("medical" in words and "necess" in words):
-        return "medical_necessity_supporting_records_available"
-    if "supporting record" in words or "medical record" in words:
-        return "medical_necessity_supporting_records_available"
-    if "prior authorization" in words or "preauthorization" in words:
-        return "prior_authorization_denial"
-    if "policy exception" in words or "coverage exception" in words:
-        return "coverage_policy_exception_requested"
-    if "incomplete notice" in words or "missing notice" in words:
-        return "missing_or_incomplete_denial_notice"
-    return "appeal_denial"
-
-
 def _appeal_narrative(
     fields: Dict[str, Any],
     facts: Dict[str, Any],
@@ -1030,10 +1036,8 @@ def _contains_prohibited_narrative(text: str) -> bool:
         for marker in ("guarantee", "will be covered", "will pay", "approve coverage")
     ):
         return True
-    return any(
-        marker in text
-        for marker in ("is medically necessary", "are medically necessary", "medically necessary")
-    )
+    # Referring to the plan's "not medically necessary" determination is neutral; asserting necessity is not.
+    return "medically necessary" in text.replace("not medically necessary", "")
 
 
 def _normalized_code_text(value: Any) -> str:

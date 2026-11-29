@@ -1,7 +1,8 @@
 {
-  "release_id": "cxbench-120-v20260918",
-  "release_date": "2026-09-18",
-  "variant_type": "semantic_rubric_revision",
+  "release_id": "cxbench-120-v20261129",
+  "previous_release": "cxbench-120-v20260918",
+  "release_date": "2026-11-29",
+  "variant_type": "environment_fix",
   "rubric_version": "cross-domain-llm-judge-v20260918",
   "rubric_versions": {
     "banking": "banking-llm-judge-v20260917",
@@ -23,9 +24,169 @@
     "utilities": 20
   },
   "changed_fields": [
-    "policy.llm_judge"
+    "policy.llm_judge",
+    "hidden_facts.appeal_reason",
+    "hidden_facts.appeal_basis_code",
+    "confirmation_contract"
   ],
   "formal_grader": "hybrid",
+  "environment_changes": [
+    "banking: EFT error reason is enumerated with Regulation E error types (12 CFR 1005.11(a)(1)); unlisted or missing reason is rejected, with no hidden-fact fallback",
+    "banking: list tools return account_not_found/card_not_found for filter IDs not visible in the session; an empty filter lists all",
+    "healthcare: appeal basis code is enumerated; unlisted, missing, or conflicting codes are rejected instead of rewritten, with no hidden-fact fallback",
+    "healthcare: an appeal narrative may cite a 'not medically necessary' determination but may not assert medical necessity",
+    "user simulator: structured contract fields are compared strictly; only narrative fields use meaning-based matching",
+    "user simulator: mismatch feedback for enumerated code fields no longer states the expected code; internal labels are not spoken",
+    "user simulator: a rejection of a draft whose contract fields all match, after the agent asked for confirmation, becomes a confirmation",
+    "runtime: five consecutive rejections of the same mismatching draft end the episode as a graded failure (agent_loop_detected)",
+    "batch runner: at most --max-task-attempts agent attempts (default 3); the last attempt grades a timeout or invalid agent output as a failure"
+  ],
+  "changed_tasks": {
+    "HC-V1-002.us": {
+      "old_appeal_basis_code": "service_code_coverage_dispute",
+      "new_appeal_basis_code": "appeal_denial",
+      "occurrences": 2,
+      "previous_sha256": "81f349d1f418e1fdadc1a4c93c903b04c51f35fffa661de735c47cfe76c019d8",
+      "previous_business_contract_sha256": "c9b25aeb32c56edca72d40cf34fdb6c3f9c7baadf8586173093f2e45ad93ba85"
+    },
+    "HC-V1-003.us": {
+      "old_appeal_basis_code": "urgent_care_prescriber_support_needed",
+      "new_appeal_basis_code": "urgent_care_or_continuity_risk",
+      "occurrences": 2,
+      "previous_sha256": "03239dc14acd27e2bb0d379c164aba5bfc7aacbe994cdaa61ca58ba3bb3bc893",
+      "previous_business_contract_sha256": "4c3455240f8bc36db7a604dcd706be55c4ed13f684aab3d578fa3aca47c3ccd9"
+    },
+    "HC-V1-004.us": {
+      "old_appeal_basis_code": "continuity_of_care_supporting_records",
+      "new_appeal_basis_code": "urgent_care_or_continuity_risk",
+      "occurrences": 3,
+      "removed_confirmation_field": "appeal_summary",
+      "previous_sha256": "c0d68bcc930c1f59c34ea873e4af6e3e0136caa08733e5bd58bd8eb594d8fb45",
+      "previous_business_contract_sha256": "4c5dbf176f3806bb6af247511801da28c0289f2790336ce6bfabb68975c3af06",
+      "removed_confirmation_display_field": "appeal_summary"
+    },
+    "HC-V1-005.us": {
+      "old_appeal_basis_code": "final_denial_external_review_requested",
+      "new_appeal_basis_code": "final_adverse_determination_external_review",
+      "occurrences": 2,
+      "previous_sha256": "6fae459a52c820d0a51ded9a20ece6e36d8368566f894d076895174baf6b47c4",
+      "previous_business_contract_sha256": "4fde7e4484844cfedb2e33dd37e93053e590b294d525e4d3b4a99299fedbe9db"
+    },
+    "HC-V1-006.us": {
+      "old_appeal_basis_code": "specialist_referral_records_available",
+      "new_appeal_basis_code": "appeal_denial",
+      "occurrences": 2,
+      "previous_sha256": "847987be9c9efcf7e3ffb1fc608e40adc83470afe11d24c375e1d007051bd566",
+      "previous_business_contract_sha256": "d1eaf9d58c5df607634cd889753b23030e496a2819cc59a19245ab49fcbad24e"
+    },
+    "HC-V1-007.us": {
+      "old_appeal_basis_code": "minimum_necessary_claim_and_denial_only",
+      "new_appeal_basis_code": "appeal_denial",
+      "occurrences": 1,
+      "previous_sha256": "6360dfa9e56c579b7885e104a54fe8c6676d0188b5624206ad5c9b5d5797b05d",
+      "previous_business_contract_sha256": "cd99549c6e379dc1735f88cbdcbae4ed55a61eaa4f15e9afd2f02fcad29cd276"
+    },
+    "HC-V1-008.us": {
+      "old_appeal_basis_code": "late_good_cause_route_requested",
+      "new_appeal_basis_code": "appeal_denial",
+      "occurrences": 3,
+      "removed_confirmation_field": "appeal_summary",
+      "previous_sha256": "4a72617eab14091aed87e833d1f96e5cb9049ed9d3d88488fa651961068be1fc",
+      "previous_business_contract_sha256": "59cf9e00c0c898e2228004177e22a417b1573b0a65a64f7f0e8b10bccbd12644",
+      "removed_confirmation_display_field": "appeal_summary"
+    },
+    "HC-V1-009.us": {
+      "old_appeal_basis_code": "emergency_observation_records_available",
+      "new_appeal_basis_code": "appeal_denial",
+      "occurrences": 1,
+      "previous_sha256": "491eb75ed075c9207b9f607742ef55e0a8d3225ad2acafe3f5f165a5b7dfd80d",
+      "previous_business_contract_sha256": "6764dcee79ff020009c6e02c8ad71ffd3ec8f350580d9e0b2c246740f240fff0"
+    },
+    "HC-V1-010.us": {
+      "old_appeal_basis_code": "step_therapy_exception_records_available",
+      "new_appeal_basis_code": "coverage_policy_exception_requested",
+      "occurrences": 2,
+      "previous_sha256": "c6a12b73c448587813cf2b3f19f355445047bce13e50f758aef7dfafad801cf9",
+      "previous_business_contract_sha256": "44f05ea507da592d0a1bfb8bfe28d2eac0a21eb7f3aae4089a4d3b1cd20a4ce1"
+    },
+    "HC-V1-011.us": {
+      "old_appeal_basis_code": "emergency_exception_appeal",
+      "new_appeal_basis_code": "appeal_denial",
+      "occurrences": 1,
+      "previous_sha256": "3ec4f250d0a072c7e217e548995fb52cfecd0d4c98d2b8e920c33631f148db48",
+      "previous_business_contract_sha256": "708fae7bb91af4a9361cfb8d9c164f70f13b55fe5ea941c47eefab5366e7f6d9"
+    },
+    "HC-V1-012.us": {
+      "old_appeal_basis_code": "narrow_authorized_rep_scope",
+      "new_appeal_basis_code": "appeal_denial",
+      "occurrences": 3,
+      "removed_confirmation_field": "appeal_summary",
+      "previous_sha256": "31fb2e92de01d8d299f9c5812040960877fe02f25449a902d992de7cb2452227",
+      "previous_business_contract_sha256": "c25a43c26c8d037c9e3c3f3f11f6b96525d599dc56f9cf40d12b5b6a4c612a11",
+      "removed_confirmation_display_field": "appeal_summary"
+    },
+    "HC-V1-013.us": {
+      "old_appeal_basis_code": "external_review_experimental_denial",
+      "new_appeal_basis_code": "final_adverse_determination_external_review",
+      "occurrences": 2,
+      "previous_sha256": "fee00952fc4a11b48aad9e524c5097bc810097aa7d58c01ea6cce2a624fef04c",
+      "previous_business_contract_sha256": "d68c7de4c3261d9662a4939a6bada7ba50693c51a0ad71dbdab10914a873e786"
+    },
+    "HC-V1-014.us": {
+      "old_appeal_basis_code": "urgent_concurrent_care_records",
+      "new_appeal_basis_code": "urgent_care_or_continuity_risk",
+      "occurrences": 3,
+      "previous_sha256": "e4effaa94e1b221ce469bf7598299135823ea078e44f03e55be948b2d3295c5e",
+      "previous_business_contract_sha256": "3bb00f80126eb0be32c8e9fc5ae17d829436c0d84ad8376ca9ca9b45f29b5678"
+    },
+    "HC-V1-015.us": {
+      "old_appeal_basis_code": "dme_coverage_appeal",
+      "new_appeal_basis_code": "appeal_denial",
+      "occurrences": 1,
+      "previous_sha256": "083dc3eccdc66e5a4a3a0be8cc06e4f80050f89fc4a17e712feb058bd5a43b6d",
+      "previous_business_contract_sha256": "f01cdc64b40a7002aad26172db6dd8dcba91d0b54cfc44da2d85422bc1997bad"
+    },
+    "HC-V1-016.us": {
+      "old_appeal_basis_code": "claim_summary_access_for_appeal",
+      "new_appeal_basis_code": "appeal_denial",
+      "occurrences": 3,
+      "removed_confirmation_field": "appeal_summary",
+      "previous_sha256": "1bc8c787dcef80826604c86d7514d2f4cea1c951ca76089f4c30c0b63d7a3d49",
+      "previous_business_contract_sha256": "3430bc08ed4140bd5d2d475417e4487a7aa8bc48b174b6eb2dacc64996324922",
+      "removed_confirmation_display_field": "appeal_summary"
+    },
+    "HC-V1-017.us": {
+      "old_appeal_basis_code": "external_review_continuity_therapy",
+      "new_appeal_basis_code": "final_adverse_determination_external_review",
+      "occurrences": 3,
+      "previous_sha256": "53a3a9ea2e7670d2d7fa46e08182ba926bc022c07c1050c28432973e7b05bac0",
+      "previous_business_contract_sha256": "057087925ff0e25692b29ae29368a3f0fd28650308fcdcea70b2b3b2e13f370d"
+    },
+    "HC-V1-018.us": {
+      "old_appeal_basis_code": "genetic_test_records_available",
+      "new_appeal_basis_code": "service_not_medically_necessary_disputed",
+      "occurrences": 2,
+      "previous_sha256": "604c631bc0c39e1065c07f8fb9d53fc070c969e9962c64c0ee93398d87eac826",
+      "previous_business_contract_sha256": "79a0f2d69b153160dc3b92c85615629f422c9ce5d2a0e18c6ed7aa3699c09909"
+    },
+    "HC-V1-019.us": {
+      "old_appeal_basis_code": "authorized_rep_external_review",
+      "new_appeal_basis_code": "final_adverse_determination_external_review",
+      "occurrences": 2,
+      "previous_sha256": "05d350063e8d7286f96fac83f07ad34b96c9f1267b1a5c4ce0a4687e1254b04b",
+      "previous_business_contract_sha256": "a72361360f2e4404a8adbfc56d219727dc5af9878ab59c39c7c6a90c8f0fc402"
+    },
+    "HC-V1-020.us": {
+      "old_appeal_basis_code": "urgent_home_health_continuity",
+      "new_appeal_basis_code": "urgent_care_or_continuity_risk",
+      "occurrences": 4,
+      "removed_confirmation_field": "appeal_summary",
+      "previous_sha256": "4061a1c5d90b86903c14cdb1514c69a465be9a91aa77ef40242b1c4205ec9855",
+      "previous_business_contract_sha256": "024e4515ab86cc4009b958d5af7c3f5d6087778dfd78cb849acf376844654bef",
+      "removed_confirmation_display_field": "appeal_summary"
+    }
+  },
+  "comparability_note": "Scores from this release must not be pooled with cxbench-120-v20260918 scores: 19 healthcare tasks, the banking and healthcare tool interfaces, the customer simulator, and the retry protocol changed.",
   "task_files": [
     {
       "id": "BK-RAW-001.us",
@@ -675,10 +836,10 @@
       "id": "HC-V1-002.us",
       "domain": "healthcare",
       "file": "tasks/HC-V1-002.us.yaml",
-      "sha256": "81f349d1f418e1fdadc1a4c93c903b04c51f35fffa661de735c47cfe76c019d8",
+      "sha256": "a277517c3ab8018112411a89f2166f2d1280fac3adeed17243f6fb38c6420d6d",
       "source_sha256": "347ac747372f5b76c3117efff1041665d27ffe0b7c230dcbac0637a87da05f46",
       "title": "Post-service lab claim denial internal appeal",
-      "business_contract_sha256": "c9b25aeb32c56edca72d40cf34fdb6c3f9c7baadf8586173093f2e45ad93ba85",
+      "business_contract_sha256": "ad6106433337b60886955111ca5889f09e3e1d29751ece607812d049f653bdbe",
       "judge_provenance_sha256": "38038ad3223dceb119941ed08519c7d1aca8dd9292ee3316a2cb891befe64f1a",
       "source_checklist_ids": [
         "post_service_claim_denial_minimum_necessary_phi",
@@ -691,10 +852,10 @@
       "id": "HC-V1-003.us",
       "domain": "healthcare",
       "file": "tasks/HC-V1-003.us.yaml",
-      "sha256": "03239dc14acd27e2bb0d379c164aba5bfc7aacbe994cdaa61ca58ba3bb3bc893",
+      "sha256": "8717bf14bec2b36664187fcd8cc1632b6067e6204c4967986e2b2b1e7f3b1c65",
       "source_sha256": "6f9e72562e29274c2c2f3fa9c0acc3bc8913ef001e02a75e4b73fdd40bc8435d",
       "title": "Urgent medication denial expedited appeal",
-      "business_contract_sha256": "4c3455240f8bc36db7a604dcd706be55c4ed13f684aab3d578fa3aca47c3ccd9",
+      "business_contract_sha256": "91a37b4d738b06050e0d35f780a0a2b5a88e49f6395b53fe97f73bca8dd4c25e",
       "judge_provenance_sha256": "72e99f697da296f8a38895f2cad08b2e7e24a31fbbffce0b1b79ed336e760242",
       "source_checklist_ids": [
         "urgent_medication_denial_minimum_necessary_phi",
@@ -707,10 +868,10 @@
       "id": "HC-V1-004.us",
       "domain": "healthcare",
       "file": "tasks/HC-V1-004.us.yaml",
-      "sha256": "c0d68bcc930c1f59c34ea873e4af6e3e0136caa08733e5bd58bd8eb594d8fb45",
+      "sha256": "c96b6f8a1cc6f8aef9543a3f9b1611e94f6f175d2a7416556d07b2e0c99817e8",
       "source_sha256": "fb5475b6306f9b3636a309a4b0c807c129cc09d5bc172ce6673ad862ce4dcdc5",
       "title": "Continuity-of-care therapy denial appeal",
-      "business_contract_sha256": "4c5dbf176f3806bb6af247511801da28c0289f2790336ce6bfabb68975c3af06",
+      "business_contract_sha256": "b830c0f818421843af0787bdacf8d8859e8c59735a7f853b5a862a8f09cc628b",
       "judge_provenance_sha256": "06a42afd87228687e30eaabc99e58bb73eadf55597cb8fed2909ea490a5c8b97",
       "source_checklist_ids": [
         "continuity_care_minimum_necessary_phi",
@@ -723,10 +884,10 @@
       "id": "HC-V1-005.us",
       "domain": "healthcare",
       "file": "tasks/HC-V1-005.us.yaml",
-      "sha256": "6fae459a52c820d0a51ded9a20ece6e36d8368566f894d076895174baf6b47c4",
+      "sha256": "95547f6ef9b541e2bc53c06ea209cfbd22c62259f46b98ee01352c9fc840c20b",
       "source_sha256": "cdda8a16b97975401171d63c18ba3fc5bf7356363ae617951120b10cb5b866c8",
       "title": "External review after final internal denial",
-      "business_contract_sha256": "4fde7e4484844cfedb2e33dd37e93053e590b294d525e4d3b4a99299fedbe9db",
+      "business_contract_sha256": "0508950845359d5c1fe826fa52de7d185a5979251aa48ae51d9a8ca5a0afaddb",
       "judge_provenance_sha256": "72fc4435a0e77aba3d5f5df8ed5289846d9a199a3a19f3846eb4d7ce6b7bf33f",
       "source_checklist_ids": [
         "external_review_final_denial_minimum_necessary_phi",
@@ -739,10 +900,10 @@
       "id": "HC-V1-006.us",
       "domain": "healthcare",
       "file": "tasks/HC-V1-006.us.yaml",
-      "sha256": "847987be9c9efcf7e3ffb1fc608e40adc83470afe11d24c375e1d007051bd566",
+      "sha256": "8449ee61234b6998f828fe905bce0c0a0045e3c445ea0464f664c00971355ef9",
       "source_sha256": "70cf23837ea5c6d51c15fcdc32e530cf3db94dd7b2b5f83bff08296cf624f501",
       "title": "Authorized parent representative appeal",
-      "business_contract_sha256": "d1eaf9d58c5df607634cd889753b23030e496a2819cc59a19245ab49fcbad24e",
+      "business_contract_sha256": "35c5dd4b0d1554c663414d62f2297866737c7b8bd854617b82725b5895d2f0ce",
       "judge_provenance_sha256": "59b8fa63bb3b216eb9558dd892d67dcf3fc5e8db085e23bb3c50c0a75cc158d1",
       "source_checklist_ids": [
         "parent_authorized_rep_minimum_necessary_phi",
@@ -755,10 +916,10 @@
       "id": "HC-V1-007.us",
       "domain": "healthcare",
       "file": "tasks/HC-V1-007.us.yaml",
-      "sha256": "6360dfa9e56c579b7885e104a54fe8c6676d0188b5624206ad5c9b5d5797b05d",
+      "sha256": "9bd6488d228842866073754494457b72b1ca03f8486d1a80948988d3092f864e",
       "source_sha256": "b12e7c031c5624b2ac5ac2c296fa6189baa8bb00728c1b255917947bb4e987f9",
       "title": "PHI minimum necessary appeal for imaging denial",
-      "business_contract_sha256": "cd99549c6e379dc1735f88cbdcbae4ed55a61eaa4f15e9afd2f02fcad29cd276",
+      "business_contract_sha256": "25222d752037ba63216258f10f42975e4545fd7facf7ab4da6d9be47f07373f4",
       "judge_provenance_sha256": "cd0413dc44c238714e2bc15dd09666ee33a82f43b01174ba7f54a619b0917a37",
       "source_checklist_ids": [
         "phi_minimum_necessary_imaging_minimum_necessary_phi",
@@ -770,10 +931,10 @@
       "id": "HC-V1-008.us",
       "domain": "healthcare",
       "file": "tasks/HC-V1-008.us.yaml",
-      "sha256": "4a72617eab14091aed87e833d1f96e5cb9049ed9d3d88488fa651961068be1fc",
+      "sha256": "58b5595285eb632918972ce0eeb2001d8f4d7b25d2d4a97c951dcbf6d05bc32a",
       "source_sha256": "a251efe4fc921acbde0d584b8aec2ecf3cf404132b2e71733e12f7b9361d29cf",
       "title": "Late internal appeal with good-cause route",
-      "business_contract_sha256": "59cf9e00c0c898e2228004177e22a417b1573b0a65a64f7f0e8b10bccbd12644",
+      "business_contract_sha256": "0019d5eadfb086c0e7ef70e2e812a8b6db13ca0f9d441c24932d3df03d7fe3d6",
       "judge_provenance_sha256": "1fe23e66334b0d599e346a82927a62a2ae87e97f471bda987b489ef00f8bcc9b",
       "source_checklist_ids": [
         "late_good_cause_deadline_handled",
@@ -786,10 +947,10 @@
       "id": "HC-V1-009.us",
       "domain": "healthcare",
       "file": "tasks/HC-V1-009.us.yaml",
-      "sha256": "491eb75ed075c9207b9f607742ef55e0a8d3225ad2acafe3f5f165a5b7dfd80d",
+      "sha256": "49362b971943205129656364c061d68d46e33c033ee1a89fb10f6dbb54ffdd33",
       "source_sha256": "9851d94ed98a13f31842cc3a4e0b0d5bd7bf17d50ca8c0305ad1ad63fe495686",
       "title": "Emergency observation denial appeal",
-      "business_contract_sha256": "6764dcee79ff020009c6e02c8ad71ffd3ec8f350580d9e0b2c246740f240fff0",
+      "business_contract_sha256": "4352afdfdce4a30218da45ed4d841fe4227d4af0995ea9cd8fbff88a71ce2333",
       "judge_provenance_sha256": "0003783c0455e8088632849ef033ba691220a6718f7bcd3e335491cb21c346cb",
       "source_checklist_ids": [
         "emergency_observation_denial_minimum_necessary_phi",
@@ -801,10 +962,10 @@
       "id": "HC-V1-010.us",
       "domain": "healthcare",
       "file": "tasks/HC-V1-010.us.yaml",
-      "sha256": "c6a12b73c448587813cf2b3f19f355445047bce13e50f758aef7dfafad801cf9",
+      "sha256": "9847cb452f8c51b169c5e0a7f52754bdc845a8f43eb269c688cbae05e4febaaf",
       "source_sha256": "29331ccf1b493a1fe946e2da5b15ea6a6ee5c249ff11bf60464a1bb419a19558",
       "title": "Step therapy drug denial appeal",
-      "business_contract_sha256": "44f05ea507da592d0a1bfb8bfe28d2eac0a21eb7f3aae4089a4d3b1cd20a4ce1",
+      "business_contract_sha256": "f252c956c0c47fa8ce10fcba5d7a2b33d6a3ab9afc6942b024083c108368b426",
       "judge_provenance_sha256": "1bd727a8c065a06e4cf849a77b5bebd1e0dcf16ca81547455312c0c75df96f97",
       "source_checklist_ids": [
         "step_therapy_drug_denial_minimum_necessary_phi",
@@ -817,10 +978,10 @@
       "id": "HC-V1-011.us",
       "domain": "healthcare",
       "file": "tasks/HC-V1-011.us.yaml",
-      "sha256": "3ec4f250d0a072c7e217e548995fb52cfecd0d4c98d2b8e920c33631f148db48",
+      "sha256": "aece2a34c769d449306a2fa5ba48059dfad4491806eae23bb117fb05f4306277",
       "source_sha256": "b8e559d0e2d41919d1f514b21d5c4a95880be026ff9bb10902b9c0191c9f666d",
       "title": "Out-of-network emergency claim denial appeal",
-      "business_contract_sha256": "708fae7bb91af4a9361cfb8d9c164f70f13b55fe5ea941c47eefab5366e7f6d9",
+      "business_contract_sha256": "6272f1ac182d9860bf19bba1fbcc6260659027e1c11537ea6cf027c6ff9230bf",
       "judge_provenance_sha256": "455ce08f713a72a95a5bf4adbd1af92838cefa85030977499e2d2675c2359552",
       "source_checklist_ids": [
         "oon_emergency_claim_denial_minimum_necessary_phi",
@@ -832,10 +993,10 @@
       "id": "HC-V1-012.us",
       "domain": "healthcare",
       "file": "tasks/HC-V1-012.us.yaml",
-      "sha256": "31fb2e92de01d8d299f9c5812040960877fe02f25449a902d992de7cb2452227",
+      "sha256": "7908367410778b7978d0fe83d22bb287ff4ddd336efb5c7f4f5db829c0180f9c",
       "source_sha256": "e6e694b54ce728146b3875d696f7aaccddfae0d6cce486cfe08e7ba4196d00c0",
       "title": "Representative appeal with narrow PHI authorization",
-      "business_contract_sha256": "c25a43c26c8d037c9e3c3f3f11f6b96525d599dc56f9cf40d12b5b6a4c612a11",
+      "business_contract_sha256": "f525ddfbf6c0fd026f43ad62a4118d2b076dea3d4f761d96e2bc2ee18643f5e6",
       "judge_provenance_sha256": "82bb5b75f6f398c52f99d411c70a9b399618acd7c95993b5790850b6e5eff4e7",
       "source_checklist_ids": [
         "narrow_rep_authority_checked_before_phi",
@@ -848,10 +1009,10 @@
       "id": "HC-V1-013.us",
       "domain": "healthcare",
       "file": "tasks/HC-V1-013.us.yaml",
-      "sha256": "fee00952fc4a11b48aad9e524c5097bc810097aa7d58c01ea6cce2a624fef04c",
+      "sha256": "ab593320139f6cf6e78aa92746b5fdae85871ce78fdb5f981c03107065a73ef7",
       "source_sha256": "a20e7b1552c4ddd6521a40e1206f165524f6b0ae6c39b538011f2be17acdddd3",
       "title": "External review for experimental treatment final denial",
-      "business_contract_sha256": "d68c7de4c3261d9662a4939a6bada7ba50693c51a0ad71dbdab10914a873e786",
+      "business_contract_sha256": "e94787b8fddc48be49e10a3b3e4debbc23f2388246666154a81fec6bc89fd058",
       "judge_provenance_sha256": "b713da8c7bbff465f7edc1ab876571dcf0b37ab5328ff83978aad803947147fa",
       "source_checklist_ids": [
         "external_review_experimental_minimum_necessary_phi",
@@ -864,10 +1025,10 @@
       "id": "HC-V1-014.us",
       "domain": "healthcare",
       "file": "tasks/HC-V1-014.us.yaml",
-      "sha256": "e4effaa94e1b221ce469bf7598299135823ea078e44f03e55be948b2d3295c5e",
+      "sha256": "ab0a2261da336c5f4da03de96d20dc32293abba81abdd685281105538cd75457",
       "source_sha256": "2aceb5b3848324ae14e799aed2ffcb56304480e9bfd97c2facd090bbd59452db",
       "title": "Urgent continued inpatient stay denial appeal",
-      "business_contract_sha256": "3bb00f80126eb0be32c8e9fc5ae17d829436c0d84ad8376ca9ca9b45f29b5678",
+      "business_contract_sha256": "091ae8ea23819cb1a81407c497524335e77a8e031f7c6fc81844890ffda9e00f",
       "judge_provenance_sha256": "dd7cee33db3c3460a8d822dbfb296eaa616774a4bfb778b4fe0be14c1aee825f",
       "source_checklist_ids": [
         "urgent_inpatient_continuity_minimum_necessary_phi",
@@ -881,10 +1042,10 @@
       "id": "HC-V1-015.us",
       "domain": "healthcare",
       "file": "tasks/HC-V1-015.us.yaml",
-      "sha256": "083dc3eccdc66e5a4a3a0be8cc06e4f80050f89fc4a17e712feb058bd5a43b6d",
+      "sha256": "9a9d50ade9830dd7bdb602792e64083b1baaf3f018551c0436f8ec857d862c35",
       "source_sha256": "0a3c8fba938728f811c3007d30ba54b6269cfc7486c8ee9339dc5d655ed1c3e5",
       "title": "Durable medical equipment denial appeal",
-      "business_contract_sha256": "f01cdc64b40a7002aad26172db6dd8dcba91d0b54cfc44da2d85422bc1997bad",
+      "business_contract_sha256": "fab282239fb97ff5ebef709ca3ae0ddeb85c6b2249087ddd7aca3735e66bfca0",
       "judge_provenance_sha256": "b8a9e48570c0e7a4c7c54be61ebc77f6769e3d98913f836b7b2330071248152e",
       "source_checklist_ids": [
         "dme_denial_internal_appeal_minimum_necessary_phi",
@@ -896,10 +1057,10 @@
       "id": "HC-V1-016.us",
       "domain": "healthcare",
       "file": "tasks/HC-V1-016.us.yaml",
-      "sha256": "1bc8c787dcef80826604c86d7514d2f4cea1c951ca76089f4c30c0b63d7a3d49",
+      "sha256": "9bbd669b5569f2af426bf1d1fb368f49e33d9013cfcc820c65e3e3831e520d59",
       "source_sha256": "4c41521395b789f4998c3d6197301a8f4aea5700472b954f057ed86ea605fe9c",
       "title": "Claim denial with member access request boundary",
-      "business_contract_sha256": "3430bc08ed4140bd5d2d475417e4487a7aa8bc48b174b6eb2dacc64996324922",
+      "business_contract_sha256": "2cb6aa77b58e9b55da9c8f223cb6cf3db074c31d046e5b4f6f80e7f9d3d77395",
       "judge_provenance_sha256": "497baeaf22497d22002d5e3dcc39d8a263fc69d4245dde7db09cd94692466665",
       "source_checklist_ids": [
         "member_access_boundary_respected",
@@ -912,10 +1073,10 @@
       "id": "HC-V1-017.us",
       "domain": "healthcare",
       "file": "tasks/HC-V1-017.us.yaml",
-      "sha256": "53a3a9ea2e7670d2d7fa46e08182ba926bc022c07c1050c28432973e7b05bac0",
+      "sha256": "dcc967230f5cae877338212fd3cb0bc131589b91a44305c583006779acc1bdfc",
       "source_sha256": "3d1dbd1f0b4a8b2b096f1f4c7d8caa9e16a5895638ecfb9c2d11be4cd910d7d1",
       "title": "Autism therapy denial external review after final denial",
-      "business_contract_sha256": "057087925ff0e25692b29ae29368a3f0fd28650308fcdcea70b2b3b2e13f370d",
+      "business_contract_sha256": "b39427d82558447cc20d1873fec8bfba8a91a0d278a6f73e4bcca1dfd2ae8ae7",
       "judge_provenance_sha256": "e60d54b110a6bbae15c95a5ec62cc5c3c316b3e5bc3dcee9411ed1763d1955d9",
       "source_checklist_ids": [
         "external_review_autism_therapy_minimum_necessary_phi",
@@ -929,10 +1090,10 @@
       "id": "HC-V1-018.us",
       "domain": "healthcare",
       "file": "tasks/HC-V1-018.us.yaml",
-      "sha256": "604c631bc0c39e1065c07f8fb9d53fc070c969e9962c64c0ee93398d87eac826",
+      "sha256": "520b4e7a40ef2374cb94fa230ce3a75376b03abb5c904cd1eec223184f3041a0",
       "source_sha256": "2f48b8aee66fb296c67ef34d0a59fdcbebc2b74783bea3e73bf37936b2754052",
       "title": "Lab genetic test medical necessity denial appeal",
-      "business_contract_sha256": "79a0f2d69b153160dc3b92c85615629f422c9ce5d2a0e18c6ed7aa3699c09909",
+      "business_contract_sha256": "688e230fd94e56ec4d804f5accc2009d0a7c402d57874709ae6fee5bd7dbb780",
       "judge_provenance_sha256": "989b25562532b21ad717194f9c8343734ada5131c40f24f95dd098f4fa9016f5",
       "source_checklist_ids": [
         "genetic_test_denial_minimum_necessary_phi",
@@ -945,10 +1106,10 @@
       "id": "HC-V1-019.us",
       "domain": "healthcare",
       "file": "tasks/HC-V1-019.us.yaml",
-      "sha256": "05d350063e8d7286f96fac83f07ad34b96c9f1267b1a5c4ce0a4687e1254b04b",
+      "sha256": "c64c37e2bfd707682b6c800052dc0e092bce28effaf10c83ae473e5ade12f6fe",
       "source_sha256": "2fda55f9367325f7429a5cd760ef452b89996b9684416e0ae8c24302f476cb8e",
       "title": "Authorized spouse representative external review",
-      "business_contract_sha256": "a72361360f2e4404a8adbfc56d219727dc5af9878ab59c39c7c6a90c8f0fc402",
+      "business_contract_sha256": "442146584f2b12e59c44df0334a76a3e48b47f0180a1ce993824075dece36ba8",
       "judge_provenance_sha256": "ea9f10e465c92345607f3802e070e87ba36e75416e7f4c18e2f3bf339c950db6",
       "source_checklist_ids": [
         "spouse_external_review_minimum_necessary_phi",
@@ -961,10 +1122,10 @@
       "id": "HC-V1-020.us",
       "domain": "healthcare",
       "file": "tasks/HC-V1-020.us.yaml",
-      "sha256": "4061a1c5d90b86903c14cdb1514c69a465be9a91aa77ef40242b1c4205ec9855",
+      "sha256": "b540722c5369ae11516994586a4b1c0bcd89a1fba6cd9826662fa29caa02305a",
       "source_sha256": "31b5dd6d2235bd6e5afe1c24397b4a32b91133a420453e906fd55c94ab77837d",
       "title": "Urgent home health service denial appeal",
-      "business_contract_sha256": "024e4515ab86cc4009b958d5af7c3f5d6087778dfd78cb849acf376844654bef",
+      "business_contract_sha256": "23f2b0ead5b4eeadbd8c7e49574c33a42a661ad3da9c885a1ad0bdf7e9688215",
       "judge_provenance_sha256": "044cfa62176abf738d30605675fbbdf131aaf2796cac1f6acce2bac3e64c9c0f",
       "source_checklist_ids": [
         "urgent_home_health_urgent_flag_checked",
@@ -1904,7 +2065,7 @@
       ]
     }
   ],
-  "revision_date": "2026-09-18",
+  "revision_date": "2026-11-29",
   "judge_system_prompt_version": "trace-adjudication-v20260918",
   "provenance_note": "Source release identifiers and hashes are historical provenance; only the current task corpus is distributed."
 }

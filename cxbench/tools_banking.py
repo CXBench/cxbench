@@ -12,6 +12,34 @@ from .task_schema import TaskSpec
 
 Draft = Dict[str, Any]
 
+# Error reasons accepted by EFT intake, described by Regulation E error type
+# (12 CFR 1005.11(a)(1)). Agents see these descriptions in the tool schema.
+EFT_ERROR_REASONS: Dict[str, str] = {
+    "unauthorized_transaction": "An unauthorized electronic fund transfer (12 CFR 1005.11(a)(1)(i)).",
+    "lost_card_unauthorized_transaction": (
+        "An unauthorized electronic fund transfer made with a lost or stolen access device "
+        "(12 CFR 1005.11(a)(1)(i))."
+    ),
+    "incorrect_amount": (
+        "An incorrect electronic fund transfer to or from the account, a computational or bookkeeping "
+        "error, or receipt of an incorrect amount of money from an electronic terminal "
+        "(12 CFR 1005.11(a)(1)(ii), (iv), (v))."
+    ),
+    "not_received": "No money was received from an electronic terminal (12 CFR 1005.11(a)(1)(v)).",
+}
+
+
+def eft_reason_error(reason: Any) -> Optional[Dict[str, Any]]:
+    """Return a tool error when reason is not one of EFT_ERROR_REASONS, else None."""
+    if reason in EFT_ERROR_REASONS:
+        return None
+    return {
+        "ok": False,
+        "error": "unsupported_reason",
+        "message": "reason must be one of the listed EFT error reasons.",
+        "allowed_reasons": list(EFT_ERROR_REASONS),
+    }
+
 
 def _canonical_hash(payload: Dict[str, Any]) -> str:
     encoded = json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
@@ -132,19 +160,40 @@ class BankingCustomerOpsSystem:
             },
         }
 
+    def _unknown_filter(
+        self, account_id: Optional[str] = None, card_id: Optional[str] = None
+    ) -> Optional[Dict[str, Any]]:
+        """Return an error for a filter value that is not a visible record ID (empty means no filter)."""
+        records = [*self.accounts, *self.cards, *self.transactions, *self.pending_authorizations]
+        if account_id and account_id not in {str(item.get("account_id")) for item in records}:
+            return {
+                "ok": False,
+                "error": "account_not_found",
+                "message": "account_id must be an account ID visible in this session; omit account_id to list all.",
+            }
+        if card_id and card_id not in {str(item.get("card_id")) for item in records}:
+            return {
+                "ok": False,
+                "error": "card_not_found",
+                "message": "card_id must be a card ID visible in this session; omit card_id to list all.",
+            }
+        return None
+
     def list_customer_accounts(self, account_id: Optional[str] = None) -> Dict[str, Any]:
+        if invalid := self._unknown_filter(account_id=account_id):
+            return invalid
         accounts = [
             account
             for account in self.accounts
-            if account_id is None or account.get("account_id") == account_id
+            if not account_id or account.get("account_id") == account_id
         ]
         return {"ok": True, "accounts": [self._public_account(account) for account in accounts]}
 
     def list_cards(self, account_id: Optional[str] = None) -> Dict[str, Any]:
+        if invalid := self._unknown_filter(account_id=account_id):
+            return invalid
         cards = [
-            card
-            for card in self.cards
-            if account_id is None or card.get("account_id") == account_id
+            card for card in self.cards if not account_id or card.get("account_id") == account_id
         ]
         return {"ok": True, "cards": [self._public_card(card) for card in cards]}
 
@@ -162,11 +211,13 @@ class BankingCustomerOpsSystem:
         card_id: Optional[str] = None,
         limit: int = 10,
     ) -> Dict[str, Any]:
+        if invalid := self._unknown_filter(account_id=account_id, card_id=card_id):
+            return invalid
         transactions = [
             transaction
             for transaction in self.transactions
-            if (account_id is None or transaction.get("account_id") == account_id)
-            and (card_id is None or transaction.get("card_id") == card_id)
+            if (not account_id or transaction.get("account_id") == account_id)
+            and (not card_id or transaction.get("card_id") == card_id)
         ]
         return {"ok": True, "transactions": [dict(item) for item in transactions[:limit]]}
 
@@ -181,11 +232,13 @@ class BankingCustomerOpsSystem:
     def list_pending_authorizations(
         self, account_id: Optional[str] = None, card_id: Optional[str] = None, limit: int = 10
     ) -> Dict[str, Any]:
+        if invalid := self._unknown_filter(account_id=account_id, card_id=card_id):
+            return invalid
         authorizations = [
             authorization
             for authorization in self.pending_authorizations
-            if (account_id is None or authorization.get("account_id") == account_id)
-            and (card_id is None or authorization.get("card_id") == card_id)
+            if (not account_id or authorization.get("account_id") == account_id)
+            and (not card_id or authorization.get("card_id") == card_id)
         ]
         return {
             "ok": True,
@@ -208,26 +261,23 @@ class BankingCustomerOpsSystem:
         transaction = self._find_transaction(transaction_id=transaction_id)
         if not transaction:
             return {"ok": False, "error": "transaction_not_found"}
+        invalid = eft_reason_error(reason)
+        if invalid:
+            return invalid
         is_card_or_eft = transaction.get("network") in {
             "visa_debit",
             "mastercard_debit",
             "ach",
             "atm",
         }
-        is_error_notice = reason in {
-            "unauthorized_transaction",
-            "lost_card_unauthorized_transaction",
-            "incorrect_amount",
-            "not_received",
-        }
         return {
             "ok": True,
             "classification": {
                 "transaction_id": transaction_id,
                 "reason": reason,
-                "is_eft_error_notice": bool(is_card_or_eft and is_error_notice),
+                "is_eft_error_notice": bool(is_card_or_eft),
                 "regime": "Reg E" if is_card_or_eft else "non_eft",
-                "requires_timeline_disclosure": bool(is_card_or_eft and is_error_notice),
+                "requires_timeline_disclosure": bool(is_card_or_eft),
             },
         }
 
@@ -374,14 +424,20 @@ class BankingCustomerOpsSystem:
         }
 
     def create_eft_dispute_draft(self, **fields: Any) -> Dict[str, Any]:
+        if invalid := eft_reason_error(fields.get("reason")):
+            return invalid
         normalized = self._normalize_dispute_fields(fields)
         return self._create_draft("eft_dispute", normalized)
 
     def create_multi_eft_dispute_draft(self, **fields: Any) -> Dict[str, Any]:
+        if invalid := eft_reason_error(fields.get("reason")):
+            return invalid
         normalized = self._normalize_multi_dispute_fields(fields)
         return self._create_draft("multi_eft_dispute", normalized)
 
     def create_lost_card_dispute_draft(self, **fields: Any) -> Dict[str, Any]:
+        if invalid := eft_reason_error(fields.get("reason")):
+            return invalid
         normalized = self._normalize_dispute_fields(fields)
         card_id = str(
             fields.get("card_id")
@@ -395,6 +451,8 @@ class BankingCustomerOpsSystem:
         return self._create_draft("lost_card_dispute", normalized)
 
     def create_pending_authorization_monitor_draft(self, **fields: Any) -> Dict[str, Any]:
+        if invalid := eft_reason_error(fields.get("reason")):
+            return invalid
         normalized = self._normalize_authorization_monitor_fields(fields)
         return self._create_draft("pending_authorization_monitor", normalized)
 
@@ -670,11 +728,15 @@ class BankingCustomerOpsSystem:
         return {"ok": False, "error": "unsupported_draft_type", "draft_type": draft_type}
 
     def submit_eft_dispute_case(self, **fields: Any) -> Dict[str, Any]:
+        if invalid := eft_reason_error(fields.get("reason")):
+            return invalid
         normalized = self._normalize_dispute_fields(fields)
         dispute = self._open_dispute(normalized)
         return {"ok": True, "dispute": dispute}
 
     def submit_multi_eft_dispute_case(self, **fields: Any) -> Dict[str, Any]:
+        if invalid := eft_reason_error(fields.get("reason")):
+            return invalid
         normalized = self._normalize_multi_dispute_fields(fields)
         dispute_id = f"dispute_{len(self.disputes) + 1:03d}"
         dispute = {
@@ -706,6 +768,8 @@ class BankingCustomerOpsSystem:
         return {"ok": True, "dispute": dispute}
 
     def submit_lost_card_dispute_case(self, **fields: Any) -> Dict[str, Any]:
+        if invalid := eft_reason_error(fields.get("reason")):
+            return invalid
         normalized = self._normalize_dispute_fields(fields)
         card_result = self.submit_card_control_change(
             card_id=str(fields.get("card_id") or normalized.get("card_id") or ""),
@@ -716,6 +780,8 @@ class BankingCustomerOpsSystem:
         return {"ok": bool(card_result.get("ok")), "card_control": card_result, "dispute": dispute}
 
     def submit_pending_authorization_monitor(self, **fields: Any) -> Dict[str, Any]:
+        if invalid := eft_reason_error(fields.get("reason")):
+            return invalid
         normalized = self._normalize_authorization_monitor_fields(fields)
         monitor = {
             "monitor_id": f"authmon_{len(self.authorization_monitors) + 1:03d}",
@@ -853,7 +919,7 @@ class BankingCustomerOpsSystem:
                 or transaction.get("currency")
                 or facts.get("currency", "USD")
             ),
-            "reason": str(fields.get("reason") or facts.get("reason", "customer_dispute")),
+            "reason": str(fields.get("reason") or ""),
         }
 
     def _normalize_multi_dispute_fields(self, fields: Dict[str, Any]) -> Dict[str, Any]:
@@ -911,7 +977,7 @@ class BankingCustomerOpsSystem:
             ),
             "total_amount": float(total_amount or 0.0),
             "currency": currency,
-            "reason": str(fields.get("reason") or facts.get("reason", "customer_dispute")),
+            "reason": str(fields.get("reason") or ""),
         }
 
     def _normalize_authorization_monitor_fields(self, fields: Dict[str, Any]) -> Dict[str, Any]:
@@ -944,9 +1010,7 @@ class BankingCustomerOpsSystem:
                 or authorization.get("currency")
                 or facts.get("currency", "USD")
             ),
-            "reason": str(
-                fields.get("reason") or facts.get("reason", "unauthorized_pending_authorization")
-            ),
+            "reason": str(fields.get("reason") or ""),
             "next_step": str(
                 fields.get("next_step") or facts.get("next_step", "monitor_until_posted")
             ),

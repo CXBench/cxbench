@@ -105,6 +105,7 @@ def test_diagnostic_grader_does_not_publish_formal_scores(tmp_path, monkeypatch,
         ("--concurrency", "0"),
         ("--max-output-tokens", "0"),
         ("--task-timeout", "0"),
+        ("--max-task-attempts", "0"),
     ],
 )
 def test_invalid_options_rejected_before_writes(tmp_path, option, value):

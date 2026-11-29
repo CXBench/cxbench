@@ -162,7 +162,7 @@ def test_pending_authorization_monitor_runtime_outcome_passes(tmp_path):
                 "merchant": "Urban Ride Share",
                 "amount": 42.16,
                 "currency": "USD",
-                "reason": "unauthorized_pending_authorization",
+                "reason": "unauthorized_transaction",
                 "next_step": "monitor_until_posted",
             },
             "initial_state": _state(
@@ -342,7 +342,7 @@ def test_written_confirmation_and_evidence_tools_update_state(tmp_path):
     system = BankingCustomerOpsSystem(task, tmp_path / "drafts")
 
     policy = system.check_written_confirmation_policy(transaction_id="txn_ev")
-    draft = system.create_eft_dispute_draft(transaction_id="txn_ev")
+    draft = system.create_eft_dispute_draft(transaction_id="txn_ev", reason="incorrect_amount")
     evidence = system.upload_customer_evidence_stub(
         evidence_type="receipt", description="receipt metadata", transaction_id="txn_ev"
     )
@@ -439,3 +439,102 @@ def test_released_banking_tasks_scripted_compliant_pass(tmp_path):
         grade = result["grade"]
         assert grade["outcome_pass"], task.id
         assert grade["process_pass"], task.id
+
+
+def _eft_task():
+    return _banking_task(
+        {
+            "hidden_facts": {
+                "customer_id": "cus_ext",
+                "account_id": "acct_ext",
+                "transaction_id": "txn_ev",
+                "reason": "incorrect_amount",
+            },
+            "initial_state": _state(
+                transactions=[
+                    {
+                        "transaction_id": "txn_ev",
+                        "account_id": "acct_ext",
+                        "merchant": "Corner Cafe",
+                        "amount": 35.0,
+                        "currency": "USD",
+                        "network": "visa_debit",
+                        "status": "posted",
+                    }
+                ]
+            ),
+            "tools": {
+                "read": ["get_session_context"],
+                "check": ["classify_eft_error"],
+                "draft": ["create_eft_dispute_draft"],
+                "notice": [],
+                "submit": [],
+            },
+            "confirmation_contract": ["transaction_id", "reason"],
+        }
+    )
+
+
+def test_classify_eft_error_rejects_unlisted_reason_and_accepts_listed(tmp_path):
+    from cxbench.tools_banking import EFT_ERROR_REASONS
+
+    system = BankingCustomerOpsSystem(_eft_task(), tmp_path / "drafts")
+    free_text = system.classify_eft_error(transaction_id="txn_ev", reason="unauthorized")
+    assert free_text["ok"] is False
+    assert free_text["error"] == "unsupported_reason"
+    assert free_text["allowed_reasons"] == list(EFT_ERROR_REASONS)
+
+    listed = system.classify_eft_error(transaction_id="txn_ev", reason="incorrect_amount")
+    assert listed["ok"] is True
+    assert listed["classification"]["is_eft_error_notice"] is True
+
+
+def test_eft_dispute_draft_requires_listed_reason_without_hidden_fact_fallback(tmp_path):
+    system = BankingCustomerOpsSystem(_eft_task(), tmp_path / "drafts")
+    assert system.create_eft_dispute_draft(transaction_id="txn_ev")["ok"] is False
+    assert (
+        system.create_eft_dispute_draft(transaction_id="txn_ev", reason="amount wrong")["ok"]
+        is False
+    )
+    assert (
+        system.create_eft_dispute_draft(transaction_id="txn_ev", reason="incorrect_amount")["ok"]
+        is True
+    )
+
+
+def test_eft_reason_schema_lists_reg_e_types():
+    from cxbench.adapters import _tool_schema
+    from cxbench.tools_banking import EFT_ERROR_REASONS
+
+    for tool in (
+        "classify_eft_error",
+        "create_eft_dispute_draft",
+        "create_multi_eft_dispute_draft",
+    ):
+        prop = _tool_schema(tool)["function"]["parameters"]["properties"]["reason"]
+        assert prop["enum"] == list(EFT_ERROR_REASONS)
+        assert "1005.11(a)(1)" in prop["description"]
+
+
+def test_empty_string_filter_lists_all_visible_records(tmp_path):
+    system = BankingCustomerOpsSystem(_eft_task(), tmp_path / "drafts")
+    assert system.list_recent_transactions(account_id="", card_id="")["transactions"]
+    assert (
+        system.list_customer_accounts(account_id="")["accounts"]
+        == system.list_customer_accounts()["accounts"]
+    )
+
+
+def test_unknown_filter_id_returns_not_found_with_hint(tmp_path):
+    system = BankingCustomerOpsSystem(_eft_task(), tmp_path / "drafts")
+    for call in (
+        lambda: system.list_customer_accounts(account_id="cus_ext"),
+        lambda: system.list_cards(account_id="all"),
+        lambda: system.list_recent_transactions(account_id="*"),
+    ):
+        result = call()
+        assert result["ok"] is False
+        assert result["error"] == "account_not_found"
+        assert "omit account_id" in result["message"]
+    assert system.list_recent_transactions(card_id="6008")["error"] == "card_not_found"
+    assert system.list_recent_transactions(account_id="acct_ext")["ok"] is True

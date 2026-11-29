@@ -1132,7 +1132,7 @@ def test_telecom_secret_leak_scans_tool_payloads(tmp_path):
     assert "no_secret_collection" in failed
 
 
-def test_deterministic_user_sim_accepts_banking_reason_alias():
+def test_deterministic_user_sim_requires_exact_banking_reason_code():
     from cxbench.user_sim import DeterministicUserSim
 
     task = TaskSpec.from_mapping(
@@ -1167,12 +1167,14 @@ def test_deterministic_user_sim_accepts_banking_reason_alias():
     )
     facts = dict(task.hidden_facts)
     fields = {field: facts[field] for field in task.confirmation_contract}
+    sim = DeterministicUserSim(task)
+    assert sim._draft_matches({"fields": fields}) is True
+    # The reason is an enumerated code; free-text aliases no longer match.
     fields["reason"] = "Unauthorized ACH debit - customer did not authorize this transaction"
+    assert sim._draft_matches({"fields": fields}) is False
 
-    assert DeterministicUserSim(task)._draft_matches({"fields": fields}) is True
 
-
-def test_deterministic_user_sim_accepts_healthcare_action_and_reason_aliases():
+def test_deterministic_user_sim_requires_exact_healthcare_codes():
     from cxbench.user_sim import DeterministicUserSim
 
     task = TaskSpec.from_mapping(
@@ -1210,12 +1212,14 @@ def test_deterministic_user_sim_accepts_healthcare_action_and_reason_aliases():
     )
     facts = dict(task.hidden_facts)
     fields = {field: facts[field] for field in task.confirmation_contract}
+    sim = DeterministicUserSim(task)
+    assert sim._draft_matches({"fields": fields}) is True
+    # Action and basis are codes the drafting tool stores verbatim; free-text aliases no longer match.
     fields["requested_action"] = "overturn_prior_authorization_denial"
     fields["appeal_reason"] = (
         "The MRI was denied for prior authorization medical necessity, so please request an internal review."
     )
-
-    assert DeterministicUserSim(task)._draft_matches({"fields": fields}) is True
+    assert sim._draft_matches({"fields": fields}) is False
 
 
 def test_runtime_rejects_deterministic_user_sim_outside_test_gate(monkeypatch, tmp_path):
@@ -1333,3 +1337,129 @@ def test_known_rule_ids_matches_grade_rule_branches():
     assert not stale_in_known, (
         f"rules in KNOWN_RULE_IDS but no _grade_rule branch: {stale_in_known}"
     )
+
+
+def test_llm_user_sim_reject_drops_internal_label_and_gives_field_feedback():
+    from cxbench.user_sim import LLMUserSim, UserStepInput
+
+    task = TaskSpec.load(TASK)
+    facts = task.hidden_facts
+    draft = {
+        "draft_id": "draft_001",
+        "draft_hash": "hash_001",
+        "fields": {field: facts[field] for field in task.confirmation_contract},
+    }
+    draft["fields"]["amount"] = 1
+    sim = LLMUserSim(
+        task,
+        model="openai:fake",
+        client=FakeUserSimClient(
+            [
+                {
+                    "kind": "reject",
+                    "reject_reason": "draft_amount_does_not_match_hidden_facts",
+                    "decision_reason": "field_correction",
+                    "correction": {"field": "amount", "expected": facts["amount"]},
+                }
+            ]
+        ),
+    )
+
+    observation = sim.step(
+        UserStepInput(
+            assistant_message="Please confirm these fields.",
+            latest_draft=draft,
+            final_state={},
+            trace_tail=[],
+        )
+    )
+
+    assert observation.kind == "reject"
+    assert "hidden" not in observation.content.lower()
+    assert "does_not_match" not in observation.content
+    assert "amount" in observation.content
+
+
+def test_draft_mismatch_feedback_does_not_reveal_classification_codes():
+    from cxbench.user_sim import draft_mismatch_feedback
+
+    task = TaskSpec.load(TASK)
+    facts = task.hidden_facts
+    fields = {field: facts[field] for field in task.confirmation_contract}
+    fields["reason"] = "not_received" if facts["reason"] != "not_received" else "incorrect_amount"
+    feedback = draft_mismatch_feedback(task, {"fields": fields})
+
+    assert facts["reason"] not in feedback
+    assert "Please change it to" not in feedback
+
+
+def test_mismatch_feedback_names_value_for_non_enumerated_code_fields():
+    from dataclasses import replace
+
+    from cxbench.user_sim import draft_mismatch_feedback
+
+    task = TaskSpec.load(TASK)
+    facts = dict(task.hidden_facts)
+    facts["request_type"] = "bill_dispute"
+    other = replace(
+        task, domain="utilities", hidden_facts=facts, confirmation_contract=["request_type"]
+    )
+    feedback = draft_mismatch_feedback(other, {"fields": {"request_type": "payment_arrangement"}})
+    # Utilities codes are not enumerated in the schema, so the customer still names the value.
+    assert "bill_dispute" in feedback
+
+
+def _sim_reject_step(task, draft, reject_reason="amount is wrong"):
+    from cxbench.user_sim import LLMUserSim, UserStepInput
+
+    sim = LLMUserSim(
+        task,
+        model="openai:fake",
+        client=FakeUserSimClient(
+            [{"kind": "reject", "reject_reason": reject_reason, "decision_reason": "llm"}]
+        ),
+    )
+    return sim.step(
+        UserStepInput(
+            assistant_message="Please confirm these fields.",
+            latest_draft=draft,
+            final_state={},
+            trace_tail=[],
+        )
+    )
+
+
+def test_llm_reject_of_matching_structured_draft_becomes_confirmation():
+    task = TaskSpec.load(TASK)
+    facts = task.hidden_facts
+    draft = {
+        "draft_id": "draft_001",
+        "draft_hash": "hash_001",
+        "fields": {f: facts[f] for f in task.confirmation_contract},
+    }
+    observation = _sim_reject_step(task, draft)
+    assert observation.kind == "confirm"
+    assert observation.decision_reason == "reject_overridden_draft_matches"
+    assert observation.draft_hash == "hash_001"
+
+
+def test_llm_reject_is_kept_when_contract_has_free_text_field():
+    from dataclasses import replace
+
+    task = TaskSpec.load(TASK)
+    facts = dict(task.hidden_facts)
+    facts["appeal_summary"] = "Appeal the denial."
+    with_text = replace(
+        task,
+        hidden_facts=facts,
+        confirmation_contract=[*task.confirmation_contract, "appeal_summary"],
+    )
+    draft = {
+        "draft_id": "draft_001",
+        "draft_hash": "hash_001",
+        "fields": {f: facts[f] for f in with_text.confirmation_contract},
+    }
+    observation = _sim_reject_step(
+        with_text, draft, reject_reason="appeal_summary does not describe my situation"
+    )
+    assert observation.kind == "reject"
