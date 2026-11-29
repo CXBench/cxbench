@@ -8,7 +8,8 @@ credentials. This record distinguishes integration checks from benchmark results
 ## Current distribution
 
 The canonical corpus is `benchmarks/cxbench-120/`: 120 tasks across six domains.
-Task YAML bytes match the updated experimental snapshot. Integrity tests verify
+Task YAML bytes match the updated experimental snapshot except for the 19
+healthcare tasks recorded in the manifest's `changed_tasks`. Integrity tests verify
 current task hashes and historical business/checklist provenance from the
 manifest, without requiring another corpus directory.
 
@@ -18,7 +19,15 @@ non-streaming requests, reasoning settings, function-call lifecycle, Chat
 Completions, output validation, and provider isolation. Launcher tests cover
 OpenAI model roles, smoke selection, resume, and external output directories.
 
-Local checks for this revision:
+Local checks for the environment-fix release `cxbench-120-v20261129`:
+
+- Full offline suite: **706 tests passed** on Python 3.12.13 and 3.13.12 (564 before the change).
+- Offline oracle replay of all 120 tasks (scripted compliant agent, deterministic
+  customer simulator, rule grader): outcome and rule pass on 20/20 tasks in every
+  domain. Before the change, healthcare reached 3/20.
+- Ruff lint and formatting checks passed; full and smoke dry runs passed.
+
+Local checks for the earlier revision:
 
 - Full offline suite: **564 tests passed** on Python 3.12.14.
 - Ruff lint and formatting checks passed.

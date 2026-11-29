@@ -95,9 +95,11 @@ trace. It does not rerun the agent to seek a passing verdict.
 
 The launcher defaults to one process, a 1,200-second per-attempt task timeout,
 least-privilege mode, LLM user simulation, and final hybrid grading. Change
-concurrency to suit provider limits. Task/judge execution retries are unbounded;
-the timeout is **per attempt**, not a total run limit. Interrupt a persistently
-failing run and inspect its logs before resuming. See the
+concurrency to suit provider limits. Each task gets at most three execution
+attempts (`--max-task-attempts`); on the last attempt a timeout or invalid agent
+output is graded as a failure. Judge retries reuse the saved trace. The timeout
+is **per attempt**, not a total run limit. Inspect the logs of any task reported
+as `attempts_exhausted` before resuming. See the
 [retry and scoring protocol](docs/experiments.md).
 
 Use `--runs-dir /path/to/results` to keep results outside this repository.

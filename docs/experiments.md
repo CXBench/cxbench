@@ -17,7 +17,7 @@ a saved draft from customer-visible disclosure, and confirmation from submission
 ## Released tasks
 
 The single distributed corpus is `benchmarks/cxbench-120/`, identified in its
-manifest as `cxbench-120-v20260918`: 120 tasks, 20 per domain.
+manifest as `cxbench-120-v20261129`: 120 tasks, 20 per domain.
 Its banking rubric version is `banking-llm-judge-v20260917`; the other five domains
 use `cross-domain-llm-judge-v20260918`. The fixed judge prompt version is
 `trace-adjudication-v20260918`. Older task corpora are not distributed alongside it.
@@ -25,6 +25,11 @@ use `cross-domain-llm-judge-v20260918`. The fixed judge prompt version is
 The manifest records task hashes, historical source hashes, and business-contract
 hashes. Task content retains the updated semantic checklists. Preserve the task
 and judge versions in reported results; do not pool scores from different rubrics.
+
+Release `cxbench-120-v20261129` changes 19 healthcare tasks and the banking,
+healthcare, customer-simulator, and retry behavior; `changed_tasks` and
+`environment_changes` in the manifest list each change. Do not pool its scores
+with `cxbench-120-v20260918` scores.
 
 ## Execution modes
 
@@ -55,6 +60,7 @@ resulting trace.
 | Workers | 1 process |
 | Task timeout | 1,200 seconds per execution attempt |
 | Output limit | 8,192 tokens per model response |
+| Execution attempts per task | 3 (`--max-task-attempts`) |
 | Execution/judge retry delay | 5 seconds |
 
 These launcher settings provide a conservative OpenAI reproduction path. The
@@ -87,10 +93,18 @@ Provider request retries and experiment retries are separate:
    and a 2-second base backoff. Non-retryable HTTP errors fail immediately;
    exhausted transport retries propagate and stop the batch.
 2. The batch retries incomplete task execution, timeouts, and recoverable execution
-   errors without an attempt-count cap. A new attempt gets a new runtime.
-3. The agent stage first saves deterministic outcome/process evidence. Semantic
+   errors up to `--max-task-attempts` attempts (default 3). A new attempt gets a
+   new runtime. On the last attempt, a wall-clock timeout or invalid output from
+   the agent model ends the episode with an `episode_incomplete` event and the
+   partial trace is graded as a failure. A task whose last attempt still errors
+   is recorded with `attempts_exhausted`; scoring rejects the batch until it is
+   resolved.
+3. When the customer rejects the same draft five times in a row and the draft
+   really differs from the customer's facts, the episode ends with an
+   `agent_loop_detected` event and is graded as an agent failure.
+4. The agent stage first saves deterministic outcome/process evidence. Semantic
    grading runs separately, and a judge error retries the same completed trace.
-4. A valid `pass` or `fail` verdict completes the task. A compliance failure is
+5. A valid `pass` or `fail` verdict completes the task. A compliance failure is
    never a reason to rerun the agent.
 
 The per-attempt deadline is checked by the runtime and does not replace HTTP
