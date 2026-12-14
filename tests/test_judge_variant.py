@@ -88,6 +88,7 @@ def test_revised_release_manifest_covers_all_six_domains_and_hashes():
         "hidden_facts.appeal_reason",
         "hidden_facts.appeal_basis_code",
         "confirmation_contract",
+        "hidden_facts.loss_location and related task text (insurance)",
     ]
     assert manifest["judge_system_prompt_version"] == LLMTraceJudge.SYSTEM_PROMPT_VERSION
     entries = manifest["task_files"]
@@ -112,10 +113,19 @@ def test_environment_fix_release_records_each_changed_task():
     assert MANIFEST["previous_release"] == "cxbench-120-v20260918"
     assert "must not be pooled" in MANIFEST["comparability_note"]
     changed = MANIFEST["changed_tasks"]
-    assert len(changed) == 19
-    for task_id, record in changed.items():
+    healthcare = {k: v for k, v in changed.items() if ENTRIES[k]["domain"] == "healthcare"}
+    insurance = {k: v for k, v in changed.items() if ENTRIES[k]["domain"] == "insurance"}
+    assert len(healthcare) == 19
+    assert len(insurance) == 20
+    assert len(changed) == 39
+    for task_id, record in insurance.items():
         entry = ENTRIES[task_id]
-        assert entry["domain"] == "healthcare"
+        assert record["previous_sha256"] != entry["sha256"]
+        text = (RELEASE / entry["file"]).read_text()
+        assert record["loss_location_city"]["old"] not in text
+        assert record["loss_location_city"]["new"] in text
+    for task_id, record in healthcare.items():
+        entry = ENTRIES[task_id]
         assert record["previous_sha256"] != entry["sha256"]
         text = (RELEASE / entry["file"]).read_text()
         assert record["old_appeal_basis_code"] not in text

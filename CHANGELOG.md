@@ -35,6 +35,14 @@ changed.
 - Tasks: 19 healthcare tasks use a listed appeal basis code; HC-V1-004, -008,
   -012, -016, and -020 drop `appeal_summary` from the confirmation contract and
   its display mapping. The manifest records each change and previous hash.
+- Utilities: the tasks are California CPUC scenarios, but the agent-facing domain
+  context contained only Texas 16 TAC rules. It now contains verbatim excerpts of
+  the California Public Utilities Code and CPUC decisions
+  (`data/compliance/utilities_ca_disconnection_rules.md`). The Texas pages remain
+  in the corpus and are listed as retired in `domain_index.json`.
+- Insurance: all 20 tasks cite California claim-handling rules but placed the
+  loss in Richmond, VA. The loss location is now Sacramento, CA. Rule cards are
+  unchanged; four tasks also cite Texas Insurance Code rules.
 
 ## 0.1.0 — clean source consolidation
 

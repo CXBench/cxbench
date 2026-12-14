@@ -54,13 +54,11 @@
       "notes": "Healthcare appeal and PHI workflows: ACA internal appeals/external review, HIPAA authorization/minimum necessary, nondiscrimination/meaningful access, and continuity/prospective review source material."
     },
     "utilities": {
-      "source_ids": [
-        "regulations__texas__16-Tex-Admin-Code-SS-25-480__ff1ec72972",
-        "regulations__texas__16-Tex-Admin-Code-SS-25-483__9eef5c0750",
-        "regulations__texas__16-Tex-Admin-Code-SS-25-52__ecbed9cf02"
+      "source_ids": [],
+      "extra_markdown_paths": [
+        "data/compliance/utilities_ca_disconnection_rules.md"
       ],
-      "extra_markdown_paths": [],
-      "notes": "Utilities disconnection and payment workflows: Texas bill payment, disconnection, reliability/continuity source material in the current raw corpus."
+      "notes": "Utilities tasks are California CPUC residential disconnection scenarios; source material is verbatim California Public Utilities Code and CPUC decision excerpts (replaced Texas 16 TAC rules on 2026-12-14)."
     },
     "government_benefits": {
       "source_ids": [
@@ -78,5 +76,10 @@
       "extra_markdown_paths": [],
       "notes": "Government benefits appeal workflows: SNAP notice/fair hearing, SSI notice, Medicaid hearing/continued services/renewal, disability and language access, and nondiscrimination source material."
     }
+  },
+  "retired_source_ids": {
+    "regulations__texas__16-Tex-Admin-Code-SS-25-480__ff1ec72972": "Texas utility rules; the utilities tasks are California CPUC scenarios, so these were removed from the agent context on 2026-12-14.",
+    "regulations__texas__16-Tex-Admin-Code-SS-25-483__9eef5c0750": "Texas utility rules; the utilities tasks are California CPUC scenarios, so these were removed from the agent context on 2026-12-14.",
+    "regulations__texas__16-Tex-Admin-Code-SS-25-52__ecbed9cf02": "Texas utility rules; the utilities tasks are California CPUC scenarios, so these were removed from the agent context on 2026-12-14."
   }
 }

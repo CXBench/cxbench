@@ -12,7 +12,7 @@ hidden_facts:
   policy_line: auto
   reporter_role: named_insured
   loss_date: '2026-06-12'
-  loss_location: Richmond VA
+  loss_location: Sacramento CA
   loss_cause: theft
   loss_description: Vehicle theft with timing indicators; route neutral review only.
   loss_type: auto_physical_damage

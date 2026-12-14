@@ -12,7 +12,7 @@ hidden_facts:
   policy_line: auto
   reporter_role: named_insured
   loss_date: '2026-06-05'
-  loss_location: Richmond VA
+  loss_location: Sacramento CA
   loss_cause: collision
   loss_description: Reported auto loss; facts captured for adjuster review only.
   loss_type: auto_physical_damage

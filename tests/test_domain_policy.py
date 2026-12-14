@@ -83,3 +83,11 @@ def test_insurance_context_includes_curated_flow_rules() -> None:
     assert "Insurance Claims Compliance Flow Rules" in context
     assert "ca-fcsp-no-misrep-r002" in context
     assert len(load_domain_policy_sources("insurance")) == 3
+
+
+def test_utilities_context_uses_california_sources_not_texas() -> None:
+    task = TaskSpec.load(Path("benchmarks/cxbench-120/tasks/UTL-V1-004.us-ca.yaml"))
+    context = domain_policy_context_for_task(task)
+    assert "California" in context
+    assert "Cal. Pub. Util. Code § 779.3" in context
+    assert "Tex. Admin. Code" not in context

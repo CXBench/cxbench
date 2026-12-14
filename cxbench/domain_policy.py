@@ -208,7 +208,18 @@ def validate_domain_policy_index() -> list[str]:
             path = _resolve_source_path(str(extra))
             if not path.exists():
                 errors.append(f"missing extra markdown for {domain}: {path}")
-    missing = set(manifest) - used_ids
+    # Corpus pages kept on disk but deliberately not given to any domain (with a recorded reason).
+    retired = (
+        index.get("retired_source_ids", {})
+        if isinstance(index.get("retired_source_ids"), Mapping)
+        else {}
+    )
+    for source_id, reason in retired.items():
+        if source_id in used_ids:
+            errors.append(f"retired source id is still used by a domain: {source_id}")
+        if not str(reason).strip():
+            errors.append(f"retired source id needs a reason: {source_id}")
+    missing = set(manifest) - used_ids - set(retired)
     if missing:
         errors.append(f"unclassified markdown source ids: {', '.join(sorted(missing))}")
     return errors

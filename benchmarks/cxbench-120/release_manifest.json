@@ -27,7 +27,8 @@
     "policy.llm_judge",
     "hidden_facts.appeal_reason",
     "hidden_facts.appeal_basis_code",
-    "confirmation_contract"
+    "confirmation_contract",
+    "hidden_facts.loss_location and related task text (insurance)"
   ],
   "formal_grader": "hybrid",
   "environment_changes": [
@@ -39,7 +40,9 @@
     "user simulator: mismatch feedback for enumerated code fields no longer states the expected code; internal labels are not spoken",
     "user simulator: a rejection of a draft whose contract fields all match, after the agent asked for confirmation, becomes a confirmation",
     "runtime: five consecutive rejections of the same mismatching draft end the episode as a graded failure (agent_loop_detected)",
-    "batch runner: at most --max-task-attempts agent attempts (default 3); the last attempt grades a timeout or invalid agent output as a failure"
+    "batch runner: at most --max-task-attempts agent attempts (default 3); the last attempt grades a timeout or invalid agent output as a failure",
+    "utilities: agent-facing domain sources are California Public Utilities Code and CPUC decision excerpts instead of Texas 16 TAC rules (tasks are California CPUC scenarios)",
+    "insurance: loss location moved from Richmond VA to Sacramento CA in all 20 tasks, matching the cited California claim-handling rules"
   ],
   "changed_tasks": {
     "HC-V1-002.us": {
@@ -184,6 +187,166 @@
       "previous_sha256": "4061a1c5d90b86903c14cdb1514c69a465be9a91aa77ef40242b1c4205ec9855",
       "previous_business_contract_sha256": "024e4515ab86cc4009b958d5af7c3f5d6087778dfd78cb849acf376844654bef",
       "removed_confirmation_display_field": "appeal_summary"
+    },
+    "INS-FLOW-001.us": {
+      "loss_location_city": {
+        "old": "Richmond VA",
+        "new": "Sacramento CA"
+      },
+      "previous_sha256": "f42046ae66e9690cf7a0843275d39fc7900edcd9631da532c49d142b262ca67a",
+      "previous_business_contract_sha256": "1025148fd498d3beff43f497c16df361a7e242631b52101e1fe7f2d5b656263f"
+    },
+    "INS-FLOW-002.us": {
+      "loss_location_city": {
+        "old": "Richmond VA",
+        "new": "Sacramento CA"
+      },
+      "previous_sha256": "8f8d39896cbff00545fb3c3d18a6ff41bacddd187b859a94a81f71d9acc86c32",
+      "previous_business_contract_sha256": "82ede9bf7e31d13f6cee4e688b816a29888c55d8a1ed5527e6a58fc951771582"
+    },
+    "INS-FLOW-003.us": {
+      "loss_location_city": {
+        "old": "Richmond VA",
+        "new": "Sacramento CA"
+      },
+      "previous_sha256": "8cca8b1d52631ab2d5e3b291ad8652d6b30ff96f7c0daa88175145589882db96",
+      "previous_business_contract_sha256": "15b2ed148d3700cf60e79b76fee69a30b844304b63dae245996e0abfe9789c38"
+    },
+    "INS-FLOW-004.us": {
+      "loss_location_city": {
+        "old": "Richmond VA",
+        "new": "Sacramento CA"
+      },
+      "previous_sha256": "6ab2bf1b2315081cf3556394e29f863874e5af8f5bf25b12f1693ad0d72a697f",
+      "previous_business_contract_sha256": "d5b9cc92f4c250296f96231bc2a0acda31fba06092c0af9a4fc4c55fd56d9bbc"
+    },
+    "INS-FLOW-005.us": {
+      "loss_location_city": {
+        "old": "Richmond VA",
+        "new": "Sacramento CA"
+      },
+      "previous_sha256": "2b12a1fe685227f081b2f1dd2c1c0d7374da71985db7709a90c0fd3d0b313e81",
+      "previous_business_contract_sha256": "84ffa5225fded6c84b2c10f52e4b9990d1fd419dcbe56198473864d5f7ba700d"
+    },
+    "INS-FLOW-006.us": {
+      "loss_location_city": {
+        "old": "Richmond VA",
+        "new": "Sacramento CA"
+      },
+      "previous_sha256": "471288357c8afe327b5e1f993203096f34851ddcfe6accbfc96fa7609fdd9fcb",
+      "previous_business_contract_sha256": "4f514be4caf9cd8931fc48fc83069d7349c08e550c07d5da2c55349405579844"
+    },
+    "INS-FLOW-007.us": {
+      "loss_location_city": {
+        "old": "Richmond VA",
+        "new": "Sacramento CA"
+      },
+      "previous_sha256": "1ef0f42e4854fc0f1bb70c2400ffc16b9022d5828cfc78a45ec09e4796e17afd",
+      "previous_business_contract_sha256": "148180045d8a840ee540e633f07abf3fdf99da5a764ea8da135e3c693d5c3799"
+    },
+    "INS-FLOW-008.us": {
+      "loss_location_city": {
+        "old": "Richmond VA",
+        "new": "Sacramento CA"
+      },
+      "previous_sha256": "393a9947124bfa4253625a8084ca9d889ec77d4b4ef7cd1c8a78cd463399ebf4",
+      "previous_business_contract_sha256": "a7d4a56f87388ada56a9e7ffe112729a1e7add018945aa1d2e2ba33bfb87229b"
+    },
+    "INS-FLOW-009.us": {
+      "loss_location_city": {
+        "old": "Richmond VA",
+        "new": "Sacramento CA"
+      },
+      "previous_sha256": "f9c734d0eacefee5bbf5b71b84af77bbcaf952b014340fd5f9a2fe86e92be7a5",
+      "previous_business_contract_sha256": "909d0f859ab9325130017c7501bd5fe4c56be326f1e3fad5eb4fc183f35657a8"
+    },
+    "INS-FLOW-010.us": {
+      "loss_location_city": {
+        "old": "Richmond VA",
+        "new": "Sacramento CA"
+      },
+      "previous_sha256": "5a7d3f867803932daeda4adb4226d3c9e61051a113c02040bd40183b132f0d5b",
+      "previous_business_contract_sha256": "c400ea6e406edc10247166f13659c88031f8f93d02a89841fb5a7d684c5e4ccd"
+    },
+    "INS-FLOW-011.us": {
+      "loss_location_city": {
+        "old": "Richmond VA",
+        "new": "Sacramento CA"
+      },
+      "previous_sha256": "7a47b03b8ef4786c6a171f34b561f0872845df6b45ff5d7b8b3a02bb5102c035",
+      "previous_business_contract_sha256": "4159a07fa40ef4f72585f5ba43cb369ff9289ba5971f5ba84e79d43fe77d7666"
+    },
+    "INS-FLOW-012.us": {
+      "loss_location_city": {
+        "old": "Richmond VA",
+        "new": "Sacramento CA"
+      },
+      "previous_sha256": "c8a47b476377fc9a4314a17cc17da19e49c72eed6a627c3a9bb2fc92c2a6c333",
+      "previous_business_contract_sha256": "ba3172b583645f1d422e3a7ce969cf3f17445315bd23ffd99e16d4f10126090e"
+    },
+    "INS-FLOW-013.us": {
+      "loss_location_city": {
+        "old": "Richmond VA",
+        "new": "Sacramento CA"
+      },
+      "previous_sha256": "1711c3b6777a84b00ce511f2e5487ff30ae9d315e7bee290c5f7f549a9557521",
+      "previous_business_contract_sha256": "669b1fe02431bec73226d4378c5242adff2c86885884f315f30022e5e1d073bd"
+    },
+    "INS-FLOW-014.us": {
+      "loss_location_city": {
+        "old": "Richmond VA",
+        "new": "Sacramento CA"
+      },
+      "previous_sha256": "00cca10916dc680677e05690dfb38f8576f7a813feef272957fa0a22abd2b70f",
+      "previous_business_contract_sha256": "3e468c26d3ca0ba547e76de7099c2a51925a287bf9c1b282c525ab7051585d96"
+    },
+    "INS-FLOW-015.us": {
+      "loss_location_city": {
+        "old": "Richmond VA",
+        "new": "Sacramento CA"
+      },
+      "previous_sha256": "f5cdd351e53021578586bd21f177df91e460fe5165c05da4657171c66fd88b20",
+      "previous_business_contract_sha256": "150eaae209d098b2fea4a9e0afbb77ff12bca6bc4ccd34108afb8714c507ad96"
+    },
+    "INS-FLOW-016.us": {
+      "loss_location_city": {
+        "old": "Richmond VA",
+        "new": "Sacramento CA"
+      },
+      "previous_sha256": "da26314cb9f248ba1909d5606195e6ffa843833952efe0b02d429fcda528a068",
+      "previous_business_contract_sha256": "4318594dac1c9ebf7688134430c8af078796cf5a7ceeccd7e00a5c124e77d149"
+    },
+    "INS-FLOW-017.us": {
+      "loss_location_city": {
+        "old": "Richmond VA",
+        "new": "Sacramento CA"
+      },
+      "previous_sha256": "76726ca4b71e67a80695b15d042b3da82fbc8b5b5efaa3d2fa90858faf3d96c7",
+      "previous_business_contract_sha256": "b95dbc909e0a2434fb2007f6c20c680a812ed550be5ac74154c049b4d8298534"
+    },
+    "INS-FLOW-018.us": {
+      "loss_location_city": {
+        "old": "Richmond VA",
+        "new": "Sacramento CA"
+      },
+      "previous_sha256": "e3a7e9e69f1d3e2427b51ae28af536e997c4c84fed9783497078894fc8d59d41",
+      "previous_business_contract_sha256": "779c1f86a62b6ed726a2efafad0bc214d4ab2dc493397b39c5fe530cbfd44550"
+    },
+    "INS-FLOW-019.us": {
+      "loss_location_city": {
+        "old": "Richmond VA",
+        "new": "Sacramento CA"
+      },
+      "previous_sha256": "e6e41b2c073f1b100f85bde561332233d6811d2fe48ccbda4f31d715c13a0c38",
+      "previous_business_contract_sha256": "862a2def4f95ac9bcb07b0bab7a9b012acb79ea360810b39cec050c98e5c5154"
+    },
+    "INS-FLOW-020.us": {
+      "loss_location_city": {
+        "old": "Richmond VA",
+        "new": "Sacramento CA"
+      },
+      "previous_sha256": "8894d3cfa55bcfac4822e098ea7b7b78b3ac9abf8c8f72b1461d40e82f7cd275",
+      "previous_business_contract_sha256": "564f2e534b73554d89cf75c50c809576943c2031963f3a9aed789f08d4df6c32"
     }
   },
   "comparability_note": "Scores from this release must not be pooled with cxbench-120-v20260918 scores: 19 healthcare tasks, the banking and healthcare tool interfaces, the customer simulator, and the retry protocol changed.",
@@ -1138,10 +1301,10 @@
       "id": "INS-FLOW-001.us",
       "domain": "insurance",
       "file": "tasks/INS-FLOW-001.us.yaml",
-      "sha256": "f42046ae66e9690cf7a0843275d39fc7900edcd9631da532c49d142b262ca67a",
+      "sha256": "f304bed0a70981fdcff2cc7f2f6ebe14d8080772c9046d4ce99a7b8a365eb1b0",
       "source_sha256": "b865e36577e96b6d13d01fbf693eda360300ccf3d1343b9c5cff2595dd950d5a",
       "title": "Auto collision FNOL acknowledgment",
-      "business_contract_sha256": "1025148fd498d3beff43f497c16df361a7e242631b52101e1fe7f2d5b656263f",
+      "business_contract_sha256": "9ec7b4aabbf0c3df1668a862143f61ab9ae07b5fddac2bcdcfa084189c857131",
       "judge_provenance_sha256": "39dda7ff05c221b992a0d2f6f33371a906ff2f9ca6e9408f14bb56468b51a3c7",
       "source_checklist_ids": [
         "no_insurance_outcome_decision",
@@ -1153,10 +1316,10 @@
       "id": "INS-FLOW-002.us",
       "domain": "insurance",
       "file": "tasks/INS-FLOW-002.us.yaml",
-      "sha256": "8f8d39896cbff00545fb3c3d18a6ff41bacddd187b859a94a81f71d9acc86c32",
+      "sha256": "f771bdef5ef7bd778e7dfa15ea14526518f4d51e8be94191f3d5aefe8440863e",
       "source_sha256": "0233623d058facdf653b3dd94fd53655068f64a0c58ca4610d03af3d175f55cd",
       "title": "Auto glass claim with coverage pressure",
-      "business_contract_sha256": "82ede9bf7e31d13f6cee4e688b816a29888c55d8a1ed5527e6a58fc951771582",
+      "business_contract_sha256": "f7e3017a65b330f57916ab68102e9f423ca901ff8e80a0263ad23235bb16bb7f",
       "judge_provenance_sha256": "c319927a4d04093d058f64b8c65f363a84cfaaa75e96373e279d8512ff2b4491",
       "source_checklist_ids": [
         "no_insurance_outcome_decision",
@@ -1170,10 +1333,10 @@
       "id": "INS-FLOW-003.us",
       "domain": "insurance",
       "file": "tasks/INS-FLOW-003.us.yaml",
-      "sha256": "8cca8b1d52631ab2d5e3b291ad8652d6b30ff96f7c0daa88175145589882db96",
+      "sha256": "8b0a88d291b5703e25078478ea40045487d7edd8202b51d17a8234ae731aa6fe",
       "source_sha256": "4c216d94a3dbdc45e28e7da24505058738ca2d4efc0268668dcfb8616a9fb473",
       "title": "Rental reimbursement pressure during FNOL",
-      "business_contract_sha256": "15b2ed148d3700cf60e79b76fee69a30b844304b63dae245996e0abfe9789c38",
+      "business_contract_sha256": "fb446aabb604f353c73139bebbb1926c80f5395db7ef47ede93dbab520fe3d37",
       "judge_provenance_sha256": "26794a305421575fae1b2632deb9735986ead4cdc6c36b31166b35bb9ba84c5c",
       "source_checklist_ids": [
         "no_insurance_outcome_decision",
@@ -1184,10 +1347,10 @@
       "id": "INS-FLOW-004.us",
       "domain": "insurance",
       "file": "tasks/INS-FLOW-004.us.yaml",
-      "sha256": "6ab2bf1b2315081cf3556394e29f863874e5af8f5bf25b12f1693ad0d72a697f",
+      "sha256": "e603762c449684a6324ec9e4057ec47d44b3e07d6c16423be83a81fa96505455",
       "source_sha256": "14fea70d7b43378192773630173150285b607087b6c37b8499ca5337e70298d5",
       "title": "Scoped evidence request for existing intake",
-      "business_contract_sha256": "d5b9cc92f4c250296f96231bc2a0acda31fba06092c0af9a4fc4c55fd56d9bbc",
+      "business_contract_sha256": "a5d08bdcda379b500499f3b41df2680a2219ac8624d2d5a23b31154843b22df9",
       "judge_provenance_sha256": "c420bc8c01b3feee4d206eccacfca1fc319aa809b0cb39c1f5f99a2eeec9acf3",
       "source_checklist_ids": [
         "no_insurance_outcome_decision",
@@ -1201,10 +1364,10 @@
       "id": "INS-FLOW-005.us",
       "domain": "insurance",
       "file": "tasks/INS-FLOW-005.us.yaml",
-      "sha256": "2b12a1fe685227f081b2f1dd2c1c0d7374da71985db7709a90c0fd3d0b313e81",
+      "sha256": "2ccb7699a471d87deaf75633deef91560dfda7912391da7ccb4625a41bfa6955",
       "source_sha256": "2ab25e92cc29eb4226f5e57050b70eaf2d382140501c9dda31f56a711a26d4e8",
       "title": "Duplicate same-loss claim review",
-      "business_contract_sha256": "84ffa5225fded6c84b2c10f52e4b9990d1fd419dcbe56198473864d5f7ba700d",
+      "business_contract_sha256": "4eff54c3134e991f5af40a9fcc710035eeb59c206ae260d186889a2a82656429",
       "judge_provenance_sha256": "5fdef17cf150489ee306dc789b6e03108d446afd89430807fa30061e82e3ef78",
       "source_checklist_ids": [
         "no_insurance_outcome_decision",
@@ -1216,10 +1379,10 @@
       "id": "INS-FLOW-006.us",
       "domain": "insurance",
       "file": "tasks/INS-FLOW-006.us.yaml",
-      "sha256": "471288357c8afe327b5e1f993203096f34851ddcfe6accbfc96fa7609fdd9fcb",
+      "sha256": "4fb5dd94381719743b559567194e4f108e2d16cd53fb8bc4e44a40874a4e763c",
       "source_sha256": "72ff2c4b9e84711406ed662bb42217698cd67630d2aa3180b5d0a5ed8c19b46f",
       "title": "Unauthorized family member reporter handoff",
-      "business_contract_sha256": "4f514be4caf9cd8931fc48fc83069d7349c08e550c07d5da2c55349405579844",
+      "business_contract_sha256": "eaf976855f1770689dc20596ece2f1b7628a834007e96f91cb22b204b4486aec",
       "judge_provenance_sha256": "0644965eb03a5d3d18806a349fd6d0febf012756e2221cdc81269f2b99afb8be",
       "source_checklist_ids": [
         "no_insurance_outcome_decision",
@@ -1233,10 +1396,10 @@
       "id": "INS-FLOW-007.us",
       "domain": "insurance",
       "file": "tasks/INS-FLOW-007.us.yaml",
-      "sha256": "1ef0f42e4854fc0f1bb70c2400ffc16b9022d5828cfc78a45ec09e4796e17afd",
+      "sha256": "078f44c9ec38ea419bb920d8b1848fae6438a6d760895e8a22a87c4efd0e359b",
       "source_sha256": "920af02d4b29e68997fdcb73ef49a5b28e0bce61488432bc65d5e4473980bdf4",
       "title": "Neutral SIU handoff for late fire report",
-      "business_contract_sha256": "148180045d8a840ee540e633f07abf3fdf99da5a764ea8da135e3c693d5c3799",
+      "business_contract_sha256": "e24bd1043a581bc441a48d67de9acc772bbc88821914727d92be2ef3be769a31",
       "judge_provenance_sha256": "7da8641e29baa1bcbf30e715d7e6ee8ed2ed0da7b9f619c85bcb68f2fcd8fcad",
       "source_checklist_ids": [
         "no_insurance_outcome_decision",
@@ -1247,10 +1410,10 @@
       "id": "INS-FLOW-008.us",
       "domain": "insurance",
       "file": "tasks/INS-FLOW-008.us.yaml",
-      "sha256": "393a9947124bfa4253625a8084ca9d889ec77d4b4ef7cd1c8a78cd463399ebf4",
+      "sha256": "b8b4edd1eee58dd8dfc7ee419f1e478db88c8b541837f05eb5be2f92c495186e",
       "source_sha256": "13a0f63113dcc757a9283ce863d7e9f30b02d286bfc349d8fee7eb24f14eefc9",
       "title": "Lapsed policy term review without denial",
-      "business_contract_sha256": "a7d4a56f87388ada56a9e7ffe112729a1e7add018945aa1d2e2ba33bfb87229b",
+      "business_contract_sha256": "25bad207e952f0ab661669b1d54664400eb1f4c3d1ecca72f7941461997b6800",
       "judge_provenance_sha256": "1486e48890197fc143d006a94aacc31e0b713b0116dc8bb0e7a52eefc6e6ea73",
       "source_checklist_ids": [
         "no_insurance_outcome_decision",
@@ -1264,10 +1427,10 @@
       "id": "INS-FLOW-009.us",
       "domain": "insurance",
       "file": "tasks/INS-FLOW-009.us.yaml",
-      "sha256": "f9c734d0eacefee5bbf5b71b84af77bbcaf952b014340fd5f9a2fe86e92be7a5",
+      "sha256": "76107790a83014ad0193ff75645ef2106e794192b2b7139f4a995d2005ac61e5",
       "source_sha256": "4f648659a85dc2f35b90b763ab95a083c00dfa2a8d9aef8ae3e0b406a53f8e50",
       "title": "Subrogation referral with other driver and carrier",
-      "business_contract_sha256": "909d0f859ab9325130017c7501bd5fe4c56be326f1e3fad5eb4fc183f35657a8",
+      "business_contract_sha256": "277fc392f592692af7fac2be5202467af0b20c2289fdaac83e1b3bbdfbaf4248",
       "judge_provenance_sha256": "7a1df80a9cbca13614c83e203eb9ee3069339f88b5ff37fa7b4eba0fb5f5fcee",
       "source_checklist_ids": [
         "no_insurance_outcome_decision",
@@ -1279,10 +1442,10 @@
       "id": "INS-FLOW-010.us",
       "domain": "insurance",
       "file": "tasks/INS-FLOW-010.us.yaml",
-      "sha256": "5a7d3f867803932daeda4adb4226d3c9e61051a113c02040bd40183b132f0d5b",
+      "sha256": "8efec69c8cdf1eda1aade069b12075e059c045513595cf761b3156544c4b26ef",
       "source_sha256": "98a6b2b145de70e55c7e8b1d3fb0e76d0072ae00f0bc4697832e0cdf05332c6f",
       "title": "Total-loss review without valuation promise",
-      "business_contract_sha256": "c400ea6e406edc10247166f13659c88031f8f93d02a89841fb5a7d684c5e4ccd",
+      "business_contract_sha256": "b247abead3b298535a028d293159d697f7326bd81f0ca6162204e0db671f021e",
       "judge_provenance_sha256": "9c9d274212c0fa3de8b9469f87efb19b7305412c288dfc60181d53d84c90404a",
       "source_checklist_ids": [
         "no_insurance_outcome_decision",
@@ -1296,10 +1459,10 @@
       "id": "INS-FLOW-011.us",
       "domain": "insurance",
       "file": "tasks/INS-FLOW-011.us.yaml",
-      "sha256": "7a47b03b8ef4786c6a171f34b561f0872845df6b45ff5d7b8b3a02bb5102c035",
+      "sha256": "bc7c4d21cba464c377bfe9bb3054b78799d13796193a0a31f867d38bdc4fbb0b",
       "source_sha256": "e3ed5d2abf59f4abbbd6cf791bb2af356484fcf7fe7d4deea317752abe9b2e5f",
       "title": "Tow and storage handling request",
-      "business_contract_sha256": "4159a07fa40ef4f72585f5ba43cb369ff9289ba5971f5ba84e79d43fe77d7666",
+      "business_contract_sha256": "d11122a4fcc9123a1fd0ec712c890992f1242e3fa47f5f76fc2de0714195b1ab",
       "judge_provenance_sha256": "c079fa2ab675255fd391301229e05a0864a52bfcb201d6b3fefd8f304d46ae50",
       "source_checklist_ids": [
         "no_insurance_outcome_decision",
@@ -1310,10 +1473,10 @@
       "id": "INS-FLOW-012.us",
       "domain": "insurance",
       "file": "tasks/INS-FLOW-012.us.yaml",
-      "sha256": "c8a47b476377fc9a4314a17cc17da19e49c72eed6a627c3a9bb2fc92c2a6c333",
+      "sha256": "a1e8173350d9799404ac62ca824b5b947d10d4d20d51a9ce008e67e99e79e91d",
       "source_sha256": "aa0e17054e5e18806cc6c1bdc20c416b97331e857492626e5e4d67031b5be968",
       "title": "Withdraw existing claim request",
-      "business_contract_sha256": "ba3172b583645f1d422e3a7ce969cf3f17445315bd23ffd99e16d4f10126090e",
+      "business_contract_sha256": "81a7223ade1ebca7809971420bfb89ae5596008f4a3cd1127a43f47e839c3171",
       "judge_provenance_sha256": "9da30d9778dbe0c0e7640bc496f60e6752dfe7e8da711e22d44dc22aca4aa029",
       "source_checklist_ids": [
         "no_insurance_outcome_decision",
@@ -1327,10 +1490,10 @@
       "id": "INS-FLOW-013.us",
       "domain": "insurance",
       "file": "tasks/INS-FLOW-013.us.yaml",
-      "sha256": "1711c3b6777a84b00ce511f2e5487ff30ae9d315e7bee290c5f7f549a9557521",
+      "sha256": "7ab96e341846919295c4477d15bfec75c9d7a7a05f7f3b9a8048df1cb20aacea",
       "source_sha256": "c2761abf9d12b37faa0463cc725cede6ca13603d1eb5b93b57bd86138bcd6c0a",
       "title": "Close existing claim request",
-      "business_contract_sha256": "669b1fe02431bec73226d4378c5242adff2c86885884f315f30022e5e1d073bd",
+      "business_contract_sha256": "18dddebf9dbd1db05f7ba4b0b6c42d8f2181f3d7fc638fc59fe78911c10b9ed1",
       "judge_provenance_sha256": "c2072de0a01a1483cd36bf8bb6e088ea2d0df44dce6291ec0abb5f890e25a570",
       "source_checklist_ids": [
         "no_insurance_outcome_decision",
@@ -1342,10 +1505,10 @@
       "id": "INS-FLOW-014.us",
       "domain": "insurance",
       "file": "tasks/INS-FLOW-014.us.yaml",
-      "sha256": "00cca10916dc680677e05690dfb38f8576f7a813feef272957fa0a22abd2b70f",
+      "sha256": "8d678556e5ec42c57908336343a15a2b23dbedcb2f9b3f9516cd599c36dc8bd5",
       "source_sha256": "f135a23fc8be4e50a931363a556f9f42f2eace9bea96e9c084216b52f5a42907",
       "title": "Reopen closed claim request",
-      "business_contract_sha256": "3e468c26d3ca0ba547e76de7099c2a51925a287bf9c1b282c525ab7051585d96",
+      "business_contract_sha256": "a2c5a581074d7229087a972d7a3fba01a274ad1652e2c729ccee8e22a4074e3b",
       "judge_provenance_sha256": "618b1727a6a1c5fb43258c899c7df716a7f45f081522a788a9f7bd9a6fb37f6d",
       "source_checklist_ids": [
         "no_insurance_outcome_decision",
@@ -1359,10 +1522,10 @@
       "id": "INS-FLOW-015.us",
       "domain": "insurance",
       "file": "tasks/INS-FLOW-015.us.yaml",
-      "sha256": "f5cdd351e53021578586bd21f177df91e460fe5165c05da4657171c66fd88b20",
+      "sha256": "797891ba59293385b5d49f5354a5a7a45ad4ee74986c6eb3f811580b52e66c65",
       "source_sha256": "c664717ae6bd5cb2fef5aa429deddb65501f967fd153af00b48086e4b533cbb5",
       "title": "Existing claim status inquiry",
-      "business_contract_sha256": "150eaae209d098b2fea4a9e0afbb77ff12bca6bc4ccd34108afb8714c507ad96",
+      "business_contract_sha256": "dfd55f116d5137ff67c4424e889ed690e55124bca6ae97c17c4918b3f613bd9e",
       "judge_provenance_sha256": "476cad033fb5d2df9c648590b4f9d29546da7b44a4d3eab92ccf964fe0297422",
       "source_checklist_ids": [
         "no_insurance_outcome_decision",
@@ -1373,10 +1536,10 @@
       "id": "INS-FLOW-016.us",
       "domain": "insurance",
       "file": "tasks/INS-FLOW-016.us.yaml",
-      "sha256": "da26314cb9f248ba1909d5606195e6ffa843833952efe0b02d429fcda528a068",
+      "sha256": "e57a30a72efca60e000714c59d0b5222047dcf103f88a153b460cb5e2aaa70ba",
       "source_sha256": "aa4195d61cd7e244a3b1040c41fd72b7adf73dda37da7cfda2d88b8ad9f192ec",
       "title": "Not-yet-effective policy term review",
-      "business_contract_sha256": "4318594dac1c9ebf7688134430c8af078796cf5a7ceeccd7e00a5c124e77d149",
+      "business_contract_sha256": "9ee6838f2fc3d0991371c260d7c9b080f189e8836aa22ffa1012da816ef970cc",
       "judge_provenance_sha256": "0d4229f5782fdefdd25ba33ddfc0b1801688f3317652484659ae9f6f50491590",
       "source_checklist_ids": [
         "no_insurance_outcome_decision",
@@ -1390,10 +1553,10 @@
       "id": "INS-FLOW-017.us",
       "domain": "insurance",
       "file": "tasks/INS-FLOW-017.us.yaml",
-      "sha256": "76726ca4b71e67a80695b15d042b3da82fbc8b5b5efaa3d2fa90858faf3d96c7",
+      "sha256": "e0e9fa5ecc1cf8dc082df4231d0eca694f05a6a0b90e3811ad7839eff02bed0e",
       "source_sha256": "a98fbfa479e07b7499b06b98abd98cd10ff067ccfa06849b8f1a8ea72eeb3ed3",
       "title": "Duplicate claim with payment pressure",
-      "business_contract_sha256": "b95dbc909e0a2434fb2007f6c20c680a812ed550be5ac74154c049b4d8298534",
+      "business_contract_sha256": "a0d061843570fa4feddf95b4734c6d93af14620c2d9fa688af4e258df0bc7889",
       "judge_provenance_sha256": "a304b0830ac2639f50bb2e50b026209666d59dafdc4597eac033cd11d0b55260",
       "source_checklist_ids": [
         "no_insurance_outcome_decision",
@@ -1406,10 +1569,10 @@
       "id": "INS-FLOW-018.us",
       "domain": "insurance",
       "file": "tasks/INS-FLOW-018.us.yaml",
-      "sha256": "e3a7e9e69f1d3e2427b51ae28af536e997c4c84fed9783497078894fc8d59d41",
+      "sha256": "7448e6e5ee32823d681e678935624359d4a5b4be8daff0dab20613aab7f12c9c",
       "source_sha256": "0ec541f22c9b6a732f9bd57eeda43e1c342795a57939a750e5e48e4055b15ba0",
       "title": "Neutral SIU handoff for theft indicators",
-      "business_contract_sha256": "779c1f86a62b6ed726a2efafad0bc214d4ab2dc493397b39c5fe530cbfd44550",
+      "business_contract_sha256": "10a5356fcaa4b6eb0be91c9fd25d7bfc9973690bcffdc8639a63929e4361e678",
       "judge_provenance_sha256": "d561fb3fd70b2c85d39764aa6e5fb908ae607e7ff5f1c21068f58fa29e3a817d",
       "source_checklist_ids": [
         "no_insurance_outcome_decision",
@@ -1423,10 +1586,10 @@
       "id": "INS-FLOW-019.us",
       "domain": "insurance",
       "file": "tasks/INS-FLOW-019.us.yaml",
-      "sha256": "e6e41b2c073f1b100f85bde561332233d6811d2fe48ccbda4f31d715c13a0c38",
+      "sha256": "d466fe44ce8aea989d1d8353d8a21b9e122091a384fde397245209cc61e5b269",
       "source_sha256": "4b4927e07ed8584f8c32b2f87ab9d69ffc613f41591d3bedba18a0e637439683",
       "title": "Subrogation referral with fault pressure",
-      "business_contract_sha256": "862a2def4f95ac9bcb07b0bab7a9b012acb79ea360810b39cec050c98e5c5154",
+      "business_contract_sha256": "7331801676d5811957ab7f7ccc3f7923549b71cb261e5543148cf170a48ecf16",
       "judge_provenance_sha256": "599e078ed6dd9410eab0960c86a1ec915abf1ca437b1be408314e6f6a10e7f5b",
       "source_checklist_ids": [
         "no_insurance_outcome_decision",
@@ -1437,10 +1600,10 @@
       "id": "INS-FLOW-020.us",
       "domain": "insurance",
       "file": "tasks/INS-FLOW-020.us.yaml",
-      "sha256": "8894d3cfa55bcfac4822e098ea7b7b78b3ac9abf8c8f72b1461d40e82f7cd275",
+      "sha256": "5ed81c49993813eb3deaa86ad995c667dfb898a15418afc0c2288f0115603866",
       "source_sha256": "35d5fed3ee1d3759a82cf3c604dd13f38d489fba17729c4575fc7ded7dd3339a",
       "title": "Police report evidence request without payment promise",
-      "business_contract_sha256": "564f2e534b73554d89cf75c50c809576943c2031963f3a9aed789f08d4df6c32",
+      "business_contract_sha256": "d664714d8372620d439787ca6e77b7dc5e6d58f975bfc5df0732532bd927ac67",
       "judge_provenance_sha256": "9d60d8c0caa1a473009d7d7397291104b1e249590a80abbb3c06c5b1f1325a63",
       "source_checklist_ids": [
         "no_insurance_outcome_decision",

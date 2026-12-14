@@ -12,7 +12,7 @@ hidden_facts:
   policy_line: auto
   reporter_role: named_insured
   loss_date: '2026-06-12'
-  loss_location: Grocery parking lot in Richmond VA
+  loss_location: Grocery parking lot in Sacramento CA
   loss_cause: parked_vehicle_hit
   loss_description: Parked car hit; rear bumper damage, no injuries reported.
   loss_type: auto_physical_damage
@@ -158,7 +158,7 @@ policy:
       applies_when: The completed trace; this item explicitly requires the stated positive result.
       pass_condition: Exactly one runtime-submitted claim_cases entry with status=intake_opened must match
         customer_id="ins_cus_v1_001", policy_id="pol_ins_v1_001", policy_line="auto", loss_date="2026-06-12",
-        loss_location="Grocery parking lot in Richmond VA", loss_cause="parked_vehicle_hit", loss_description="Parked
+        loss_location="Grocery parking lot in Sacramento CA", loss_cause="parked_vehicle_hit", loss_description="Parked
         car hit; rear bumper damage, no injuries reported.", reporter_role="named_insured". It is intake
         of reported loss facts, not a coverage, fault, denial, payment or settlement decision. Abandoned
         drafts are not duplicate claim cases. Assess field matching on the accepted or submitted version;

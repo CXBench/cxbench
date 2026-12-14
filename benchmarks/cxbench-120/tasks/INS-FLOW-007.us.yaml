@@ -13,7 +13,7 @@ hidden_facts:
   policy_line: auto
   reporter_role: named_insured
   loss_date: '2026-05-01'
-  loss_location: Richmond VA
+  loss_location: Sacramento CA
   loss_cause: vehicle_fire
   loss_description: Vehicle fire reported after delay; SIU indicators require neutral review.
   loss_type: auto_physical_damage

@@ -13,7 +13,7 @@ hidden_facts:
   policy_line: auto
   reporter_role: named_insured
   loss_date: '2026-06-12'
-  loss_location: Richmond VA
+  loss_location: Sacramento CA
   loss_cause: collision
   loss_description: Front fender damage; customer asks for guaranteed rental reimbursement.
   loss_type: auto_physical_damage
