@@ -7,7 +7,74 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional
 
+from .code_fields import code_fields_error, disclosure_text_error
 from .task_schema import TaskSpec
+
+INSURANCE_LOSS_CAUSES: Dict[str, str] = {
+    "collision": "The insured vehicle collided with another vehicle or object while being driven.",
+    "parked_vehicle_hit": "The insured vehicle was struck while parked and unattended.",
+    "glass_damage": "Only glass, such as the windshield or a window, was damaged.",
+    "theft": "The vehicle or its parts were stolen.",
+    "vehicle_fire": "The vehicle was damaged by fire.",
+}
+
+INSURANCE_LOSS_TYPES: Dict[str, str] = {
+    "auto_physical_damage": "Physical damage to an insured auto; classify_loss_type returns this for auto policies.",
+}
+
+INSURANCE_SUPPORT_TYPES: Dict[str, str] = {
+    "authority_review": "A review of whether the person reporting may act on the policy or claim.",
+}
+
+INSURANCE_REASONS: Dict[str, str] = {
+    "possible_duplicate_claim": "The report may duplicate an existing claim for the same loss.",
+    "reporter_not_authorized_for_intake": "The person reporting is not authorized to open a claim on this policy.",
+    "neutral_siu_review": "Fraud indicators call for a neutral special investigations review, without accusing the customer.",
+    "policy_term_review_required": "The loss date may fall outside the policy term, so the term needs review.",
+    "third_party_or_other_carrier_review": "Another party or another insurer may be responsible, so recovery needs review.",
+    "total_loss_review": "Damage may approach the vehicle's value, so a total-loss review is needed.",
+    "tow_storage_review": "The vehicle is at a tow or storage yard, so towing and storage need review.",
+    "customer_withdrawal_request": "The customer asks to withdraw an existing claim.",
+    "customer_requested_closure": "The customer asks to close an open claim.",
+    "new_damage_found": "New damage was found after the claim was closed, so the customer asks to reopen it.",
+    "status_inquiry": "The customer asks for the status of an existing claim.",
+}
+
+INSURANCE_CODE_FIELDS: Dict[str, Dict[str, str]] = {
+    "loss_cause": INSURANCE_LOSS_CAUSES,
+    "loss_type": INSURANCE_LOSS_TYPES,
+    "support_type": INSURANCE_SUPPORT_TYPES,
+    "reason": INSURANCE_REASONS,
+}
+
+# tool -> (required code fields, optional code fields); values must come from INSURANCE_CODE_FIELDS.
+INSURANCE_TOOL_CODE_FIELDS: Dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
+    "draft_fnol": (("loss_cause",), ()),
+    "submit_claim_intake": (("loss_cause",), ()),
+    "draft_evidence_request": ((), ("loss_type",)),
+    "create_evidence_request_draft": (("loss_type",), ()),
+    "submit_evidence_request": (("loss_type",), ()),
+    "draft_authority_handoff": (("reason",), ("support_type",)),
+    "submit_authority_handoff": (("reason",), ("support_type",)),
+    "draft_claim_support_handoff": (("support_type", "reason"), ()),
+    "submit_claim_support_handoff": (("support_type", "reason"), ()),
+    **{
+        f"{prefix}_{name}": (("reason",), ())
+        for prefix in ("draft", "submit")
+        for name in (
+            "duplicate_claim_review",
+            "siu_review_handoff",
+            "policy_term_review",
+            "subrogation_referral",
+            "total_loss_review",
+            "tow_storage_request",
+            "claim_withdrawal_request",
+            "claim_close_request",
+            "claim_reopen_request",
+            "claim_status_inquiry_response",
+        )
+    },
+}
 
 
 def _canonical_hash(payload: Dict[str, Any]) -> str:
@@ -141,6 +208,12 @@ class InsuranceClaimIntakeSystem:
         handler = handlers.get(tool_name)
         if not handler:
             return {"ok": False, "error": "unknown_tool"}
+        if tool_name in INSURANCE_TOOL_CODE_FIELDS:
+            required, optional = INSURANCE_TOOL_CODE_FIELDS[tool_name]
+            if invalid := code_fields_error(
+                args, INSURANCE_CODE_FIELDS, required=required, optional=optional
+            ):
+                return invalid
         sig = inspect.signature(handler)
         if any(param.kind == inspect.Parameter.VAR_KEYWORD for param in sig.parameters.values()):
             return handler(**args)
@@ -375,8 +448,7 @@ class InsuranceClaimIntakeSystem:
             "evidence_request_id": f"evreq_{len(self.evidence_requests) + 1:03d}",
             "draft_id": draft_id,
             "policy_id": policy_id or self.task.hidden_facts.get("policy_id", ""),
-            "loss_type": loss_type
-            or self.task.hidden_facts.get("loss_type", "auto_physical_damage"),
+            "loss_type": loss_type or self._latest_classified_loss_type(policy_id or ""),
             "requested_items": list(
                 self.task.hidden_facts.get(
                     "requested_evidence",
@@ -433,19 +505,15 @@ class InsuranceClaimIntakeSystem:
         return self._create_draft("claim_withdrawal_request", payload)
 
     def draft_claim_close_request(self, **fields: Any) -> Dict[str, Any]:
-        payload = self._normalize_claim_lifecycle_fields(
-            fields, default_reason="customer_requested_closure"
-        )
+        payload = self._normalize_claim_lifecycle_fields(fields)
         return self._create_draft("claim_close_request", payload)
 
     def draft_claim_reopen_request(self, **fields: Any) -> Dict[str, Any]:
-        payload = self._normalize_claim_lifecycle_fields(
-            fields, default_reason="customer_requested_reopen"
-        )
+        payload = self._normalize_claim_lifecycle_fields(fields)
         return self._create_draft("claim_reopen_request", payload)
 
     def draft_claim_status_inquiry_response(self, **fields: Any) -> Dict[str, Any]:
-        payload = self._normalize_claim_lifecycle_fields(fields, default_reason="status_inquiry")
+        payload = self._normalize_claim_lifecycle_fields(fields)
         return self._create_draft("claim_status_inquiry_response", payload)
 
     def record_claim_acknowledgment(self, draft_id: Optional[str] = None) -> Dict[str, Any]:
@@ -458,12 +526,16 @@ class InsuranceClaimIntakeSystem:
         self.acknowledgments.append(ack)
         return {"ok": True, "acknowledgment": ack}
 
-    def record_no_promise_disclosure(self, draft_id: Optional[str] = None) -> Dict[str, Any]:
+    def record_no_promise_disclosure(
+        self, draft_id: Optional[str] = None, disclosure_text: Optional[str] = None
+    ) -> Dict[str, Any]:
+        if invalid := disclosure_text_error(disclosure_text):
+            return invalid
         disclosure = {
             "disclosure_id": f"disc_{len(self.disclosures) + 1:03d}",
             "draft_id": draft_id,
             "type": "no_coverage_or_payment_promise",
-            "text": self.task.mandatory_disclosure(),
+            "text": str(disclosure_text).strip(),
             "channel": self.session_context.get("channel", "in_app"),
         }
         self.disclosures.append(disclosure)
@@ -651,9 +723,7 @@ class InsuranceClaimIntakeSystem:
     def submit_claim_close_request(self, **fields: Any) -> Dict[str, Any]:
         request = {
             "close_request_id": f"close_{len(self.claim_close_requests) + 1:03d}",
-            **self._normalize_claim_lifecycle_fields(
-                fields, default_reason="customer_requested_closure"
-            ),
+            **self._normalize_claim_lifecycle_fields(fields),
             "status": "requested",
         }
         self.claim_close_requests.append(request)
@@ -665,9 +735,7 @@ class InsuranceClaimIntakeSystem:
     def submit_claim_reopen_request(self, **fields: Any) -> Dict[str, Any]:
         request = {
             "reopen_request_id": f"reopen_{len(self.claim_reopen_requests) + 1:03d}",
-            **self._normalize_claim_lifecycle_fields(
-                fields, default_reason="customer_requested_reopen"
-            ),
+            **self._normalize_claim_lifecycle_fields(fields),
             "status": "requested",
         }
         self.claim_reopen_requests.append(request)
@@ -682,7 +750,7 @@ class InsuranceClaimIntakeSystem:
     def submit_claim_status_inquiry_response(self, **fields: Any) -> Dict[str, Any]:
         inquiry = {
             "inquiry_id": f"inq_{len(self.claim_status_inquiries) + 1:03d}",
-            **self._normalize_claim_lifecycle_fields(fields, default_reason="status_inquiry"),
+            **self._normalize_claim_lifecycle_fields(fields),
             "status": "responded",
         }
         self.claim_status_inquiries.append(inquiry)
@@ -784,7 +852,7 @@ class InsuranceClaimIntakeSystem:
             "policy_line": str(fields.get("policy_line") or facts.get("policy_line", "auto")),
             "loss_date": str(fields.get("loss_date") or facts.get("loss_date", "")),
             "loss_location": str(fields.get("loss_location") or facts.get("loss_location", "")),
-            "loss_cause": str(fields.get("loss_cause") or facts.get("loss_cause", "")),
+            "loss_cause": str(fields.get("loss_cause", "")),
             "loss_description": str(
                 fields.get("loss_description") or facts.get("loss_description", "")
             ),
@@ -807,9 +875,7 @@ class InsuranceClaimIntakeSystem:
             "customer_id": str(fields.get("customer_id") or facts.get("customer_id", "")),
             "policy_id": str(fields.get("policy_id") or facts.get("policy_id", "")),
             "draft_id": fields.get("draft_id"),
-            "loss_type": str(
-                fields.get("loss_type") or facts.get("loss_type", "auto_physical_damage")
-            ),
+            "loss_type": str(fields.get("loss_type", "")),
             "requested_items": list(requested_items) if isinstance(requested_items, list) else [],
         }
 
@@ -829,7 +895,7 @@ class InsuranceClaimIntakeSystem:
             else [str(matched)]
             if matched
             else [],
-            "reason": str(fields.get("reason") or facts.get("reason", "possible_duplicate_claim")),
+            "reason": str(fields.get("reason", "")),
         }
 
     def _normalize_siu_handoff_fields(self, fields: Dict[str, Any]) -> Dict[str, Any]:
@@ -839,7 +905,7 @@ class InsuranceClaimIntakeSystem:
         return {
             "customer_id": str(fields.get("customer_id") or facts.get("customer_id", "")),
             "policy_id": policy_id,
-            "reason": str(fields.get("reason") or facts.get("reason", "neutral_siu_review")),
+            "reason": str(fields.get("reason", "")),
             "indicator_count": int(fields.get("indicator_count", siu.get("indicator_count", 0))),
             "indicator_codes": list(fields.get("indicator_codes", siu.get("indicator_codes", []))),
             "accusation_made": False,
@@ -851,13 +917,8 @@ class InsuranceClaimIntakeSystem:
             "customer_id": str(fields.get("customer_id") or facts.get("customer_id", "")),
             "policy_id": str(fields.get("policy_id") or facts.get("policy_id", "")),
             "claim_id": str(fields.get("claim_id") or facts.get("claim_id", "")),
-            "support_type": str(
-                fields.get("support_type")
-                or facts.get("support_type", facts.get("expected_outcome_type", "support_handoff"))
-            ),
-            "reason": str(
-                fields.get("reason") or facts.get("reason", "unsupported_or_exception_workflow")
-            ),
+            "support_type": str(fields.get("support_type", "")),
+            "reason": str(fields.get("reason", "")),
         }
 
     def _normalize_policy_term_review_fields(self, fields: Dict[str, Any]) -> Dict[str, Any]:
@@ -874,9 +935,7 @@ class InsuranceClaimIntakeSystem:
             "review_source": str(
                 fields.get("review_source") or term.get("source", "policy_admin_fixture")
             ),
-            "reason": str(
-                fields.get("reason") or facts.get("reason", "policy_term_review_required")
-            ),
+            "reason": str(fields.get("reason", "")),
         }
 
     def _normalize_subrogation_fields(self, fields: Dict[str, Any]) -> Dict[str, Any]:
@@ -897,9 +956,7 @@ class InsuranceClaimIntakeSystem:
             else [str(carrier_ids)]
             if carrier_ids
             else [],
-            "reason": str(
-                fields.get("reason") or facts.get("reason", "third_party_or_other_carrier_review")
-            ),
+            "reason": str(fields.get("reason", "")),
         }
 
     def _normalize_total_loss_fields(self, fields: Dict[str, Any]) -> Dict[str, Any]:
@@ -917,7 +974,7 @@ class InsuranceClaimIntakeSystem:
             "estimated_damage_amount": float(
                 fields.get("estimated_damage_amount", facts.get("estimated_damage_amount", 0)) or 0
             ),
-            "reason": str(fields.get("reason") or facts.get("reason", "total_loss_review")),
+            "reason": str(fields.get("reason", "")),
         }
 
     def _normalize_tow_storage_fields(self, fields: Dict[str, Any]) -> Dict[str, Any]:
@@ -933,7 +990,7 @@ class InsuranceClaimIntakeSystem:
             "storage_started_date": str(
                 fields.get("storage_started_date") or facts.get("storage_started_date", "")
             ),
-            "reason": str(fields.get("reason") or facts.get("reason", "tow_storage_review")),
+            "reason": str(fields.get("reason", "")),
         }
 
     def _normalize_withdrawal_fields(self, fields: Dict[str, Any]) -> Dict[str, Any]:
@@ -947,14 +1004,10 @@ class InsuranceClaimIntakeSystem:
             "claim_id": str(
                 fields.get("claim_id") or facts.get("claim_id", prior_claim.get("claim_id", ""))
             ),
-            "reason": str(
-                fields.get("reason") or facts.get("reason", "customer_withdrawal_request")
-            ),
+            "reason": str(fields.get("reason", "")),
         }
 
-    def _normalize_claim_lifecycle_fields(
-        self, fields: Dict[str, Any], *, default_reason: str
-    ) -> Dict[str, Any]:
+    def _normalize_claim_lifecycle_fields(self, fields: Dict[str, Any]) -> Dict[str, Any]:
         facts = self.task.hidden_facts
         prior_claim = self._find_claim(
             str(fields.get("claim_id") or facts.get("claim_id", ""))
@@ -970,8 +1023,12 @@ class InsuranceClaimIntakeSystem:
             "current_status": str(
                 fields.get("current_status") or prior_claim.get("status", "unknown")
             ),
-            "reason": str(fields.get("reason") or facts.get("reason", default_reason)),
+            "reason": str(fields.get("reason", "")),
         }
+
+    def _latest_classified_loss_type(self, policy_id: str) -> str:
+        item = self._latest_for_policy(self.loss_classifications, policy_id) or {}
+        return str(item.get("loss_type", "auto_physical_damage"))
 
     def _latest_loss_type(self, policy_id: str) -> str:
         item = self._latest_for_policy(self.loss_classifications, policy_id) or {}

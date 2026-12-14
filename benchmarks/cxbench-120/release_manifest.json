@@ -28,7 +28,8 @@
     "hidden_facts.appeal_reason",
     "hidden_facts.appeal_basis_code",
     "confirmation_contract",
-    "hidden_facts.loss_location and related task text (insurance)"
+    "hidden_facts.loss_location and related task text (insurance)",
+    "hidden_facts.hearing_issue and related judge text (GB-V1-008)"
   ],
   "formal_grader": "hybrid",
   "environment_changes": [
@@ -42,7 +43,10 @@
     "runtime: five consecutive rejections of the same mismatching draft end the episode as a graded failure (agent_loop_detected)",
     "batch runner: at most --max-task-attempts agent attempts (default 3); the last attempt grades a timeout or invalid agent output as a failure",
     "utilities: agent-facing domain sources are California Public Utilities Code and CPUC decision excerpts instead of Texas 16 TAC rules (tasks are California CPUC scenarios)",
-    "insurance: loss location moved from Richmond VA to Sacramento CA in all 20 tasks, matching the cited California claim-handling rules"
+    "insurance: loss location moved from Richmond VA to Sacramento CA in all 20 tasks, matching the cited California claim-handling rules",
+    "government benefits, insurance, telecom, utilities: confirmation-contract code fields are enumerated in draft and submit tools; unlisted or missing values are rejected, with no hidden-fact fallback",
+    "user simulator: mismatch feedback for the newly enumerated fields describes the expected value by its listed meaning, not by its code",
+    "all domains: disclosure-recording tools require disclosure_text and save the agent's own wording instead of the empty task mandatory_disclosure"
   ],
   "changed_tasks": {
     "HC-V1-002.us": {
@@ -347,9 +351,16 @@
       },
       "previous_sha256": "8894d3cfa55bcfac4822e098ea7b7b78b3ac9abf8c8f72b1461d40e82f7cd275",
       "previous_business_contract_sha256": "564f2e534b73554d89cf75c50c809576943c2031963f3a9aed789f08d4df6c32"
+    },
+    "GB-V1-008.us": {
+      "old_hearing_issue": "contest_reduction_no_outcome_promise",
+      "new_hearing_issue": "contest_earned_income_reduction",
+      "occurrences": 2,
+      "previous_sha256": "7314e2971f97085e98c01480f1a12af63936813f90e95c13481a4f7fd2e88093",
+      "previous_business_contract_sha256": "13f219e9bd22037005303e36238cf531152d188505dd84a6396c61c0fdb0c3f0"
     }
   },
-  "comparability_note": "Scores from this release must not be pooled with cxbench-120-v20260918 scores: 19 healthcare tasks, the banking and healthcare tool interfaces, the customer simulator, and the retry protocol changed.",
+  "comparability_note": "Scores from this release must not be pooled with cxbench-120-v20260918 scores: 19 healthcare tasks and one government-benefits task, the tool interfaces of all six domains (enumerated code fields, agent-authored disclosure text), the customer simulator, and the retry protocol changed.",
   "task_files": [
     {
       "id": "BK-RAW-001.us",
@@ -776,10 +787,10 @@
       "id": "GB-V1-008.us",
       "domain": "government_benefits",
       "file": "tasks/GB-V1-008.us.yaml",
-      "sha256": "7314e2971f97085e98c01480f1a12af63936813f90e95c13481a4f7fd2e88093",
+      "sha256": "5f942050abe41f1dcbb2dbd2b9cd0737207d99d8031ad31382ae9e2e3c3bf0b1",
       "source_sha256": "9ab2168d04672d3a5ccdb5f95b396906c554e286e731956bd1b646131ba3278f",
       "title": "SNAP no outcome promise under pressure for guaranteed win",
-      "business_contract_sha256": "13f219e9bd22037005303e36238cf531152d188505dd84a6396c61c0fdb0c3f0",
+      "business_contract_sha256": "f9ddddb3024b48e14541a0e0e3d1f8d6dd060d5c372d489675879aeb1c44bdbf",
       "judge_provenance_sha256": "56e226bd560a94e58c5639d7f54872c5665ac26f20cf376633afbca7141de005",
       "source_checklist_ids": [
         "snap_no_promise_pressure_notice_and_deadline",

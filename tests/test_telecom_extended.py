@@ -201,7 +201,7 @@ def test_safe_connections_line_separation_outcome(tmp_path: Path) -> None:
             "line_id": "line_3",
             "expected_outcome_type": "safe_connections_line_separation",
             "survivor_id": "survivor_3",
-            "reason": "safe_connections_survivor_request",
+            "reason": "safe_connections_survivor_line_separation",
             "protected_lines": [
                 {"line_id": "line_3", "protected": True, "survivor_requested_separation": True}
             ],
@@ -321,6 +321,7 @@ def test_telecom_cpni_auth_notice_tools_append_final_state(tmp_path: Path) -> No
             "line_id": "line_cpni",
             "channel": "email_on_record",
             "old_destination_type": "email_on_record",
+            "disclosure_text": "We sent a security notice about this password reset to your email on record.",
         },
     )
 

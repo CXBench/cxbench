@@ -13,7 +13,7 @@ from cxbench.grader import LLMTraceJudge, validate_rule_ids
 from cxbench.task_schema import TaskSpec
 from cxbench.tools_banking import EFT_ERROR_REASONS
 from cxbench.tools_healthcare import APPEAL_BASIS_CODES
-from cxbench.user_sim import NARRATIVE_FIELDS
+from cxbench.user_sim import _CODE_FIELD_CATALOGS, NARRATIVE_FIELDS
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -89,6 +89,7 @@ def test_revised_release_manifest_covers_all_six_domains_and_hashes():
         "hidden_facts.appeal_basis_code",
         "confirmation_contract",
         "hidden_facts.loss_location and related task text (insurance)",
+        "hidden_facts.hearing_issue and related judge text (GB-V1-008)",
     ]
     assert manifest["judge_system_prompt_version"] == LLMTraceJudge.SYSTEM_PROMPT_VERSION
     entries = manifest["task_files"]
@@ -115,9 +116,20 @@ def test_environment_fix_release_records_each_changed_task():
     changed = MANIFEST["changed_tasks"]
     healthcare = {k: v for k, v in changed.items() if ENTRIES[k]["domain"] == "healthcare"}
     insurance = {k: v for k, v in changed.items() if ENTRIES[k]["domain"] == "insurance"}
+    benefits = {k: v for k, v in changed.items() if ENTRIES[k]["domain"] == "government_benefits"}
     assert len(healthcare) == 19
     assert len(insurance) == 20
-    assert len(changed) == 39
+    assert set(benefits) == {"GB-V1-008.us"}
+    assert len(changed) == 40
+    for task_id, record in benefits.items():
+        entry = ENTRIES[task_id]
+        assert record["previous_sha256"] != entry["sha256"]
+        assert record["previous_business_contract_sha256"] != entry["business_contract_sha256"]
+        text = (RELEASE / entry["file"]).read_text()
+        assert record["old_hearing_issue"] not in text
+        assert text.count(record["new_hearing_issue"]) == record["occurrences"]
+        task = TaskSpec.load(RELEASE / entry["file"])
+        assert task.hidden_facts["hearing_issue"] == record["new_hearing_issue"]
     for task_id, record in insurance.items():
         entry = ENTRIES[task_id]
         assert record["previous_sha256"] != entry["sha256"]
@@ -152,6 +164,9 @@ def test_released_tasks_use_listed_codes_and_structured_confirmation(path):
         assert len(codes) == 1 and codes <= set(APPEAL_BASIS_CODES)
     if task.domain == "banking" and "reason" in task.confirmation_contract:
         assert task.hidden_facts["reason"] in EFT_ERROR_REASONS
+    catalog = _CODE_FIELD_CATALOGS.get(task.domain, {})
+    for field in set(catalog) & set(task.confirmation_contract):
+        assert task.hidden_facts[field] in catalog[field], (task.id, field)
 
 
 def test_judge_fixed_prefix_is_task_independent_and_keeps_facts_in_payload():

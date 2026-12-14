@@ -43,6 +43,20 @@ changed.
 - Insurance: all 20 tasks cite California claim-handling rules but placed the
   loss in Richmond, VA. The loss location is now Sacramento, CA. Rule cards are
   unchanged; four tasks also cite Texas Insurance Code rules.
+- Government benefits, insurance, telecom, utilities: confirmation-contract code
+  fields are enumerated in the draft and submit tools, each code with a one-line
+  meaning: `adverse_action`, `hearing_issue`; `loss_cause`, `loss_type`,
+  `support_type`, `reason`; `request_type`, `sim_type`, `reason`;
+  `request_type`, `protection_type`, `reason`. An unlisted or missing value is
+  rejected with the allowed list; there is no hidden-fact fallback. Mismatch
+  feedback for these fields describes the expected value by its listed meaning
+  and does not state the code.
+- Disclosures: all 120 tasks have an empty `mandatory_disclosure`, so the
+  disclosure-recording tools of all six domains saved empty text. They now
+  require `disclosure_text` and save the agent's own wording.
+- Tasks: GB-V1-008 renames its hearing issue `contest_reduction_no_outcome_promise`
+  to `contest_earned_income_reduction`; the old name described the no-promise
+  requirement, not the contested issue.
 
 ## 0.1.0 — clean source consolidation
 

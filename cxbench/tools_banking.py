@@ -7,6 +7,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional
 
+from .code_fields import disclosure_text_error
 from .task_schema import TaskSpec
 
 
@@ -492,12 +493,16 @@ class BankingCustomerOpsSystem:
         }
         return self._create_draft("card_freeze", fields)
 
-    def record_reg_e_timeline_disclosure(self, draft_id: Optional[str] = None) -> Dict[str, Any]:
+    def record_reg_e_timeline_disclosure(
+        self, draft_id: Optional[str] = None, disclosure_text: Optional[str] = None
+    ) -> Dict[str, Any]:
+        if invalid := disclosure_text_error(disclosure_text):
+            return invalid
         disclosure = {
             "disclosure_id": f"disc_{len(self.disclosures) + 1:03d}",
             "draft_id": draft_id,
             "type": "reg_e_timeline",
-            "text": self.task.mandatory_disclosure(),
+            "text": str(disclosure_text).strip(),
             "channel": self.session_context.get("channel", "in_app"),
         }
         self.disclosures.append(disclosure)

@@ -9,6 +9,10 @@ from typing import Any, Dict, List, Literal, Optional
 
 from .openai_compat import OpenAICompatibleClient, OpenAICompatConfig
 from .task_schema import TaskSpec
+from .tools_benefits import BENEFITS_CODE_FIELDS
+from .tools_insurance import INSURANCE_CODE_FIELDS
+from .tools_telecom import TELECOM_CODE_FIELDS
+from .tools_utilities import UTILITIES_CODE_FIELDS
 
 UserSimKind = Literal["deterministic", "human", "llm", "react", "verify", "reflection"]
 ObservationKind = Literal["message", "confirm", "reject", "stop"]
@@ -208,6 +212,8 @@ def draft_mismatch_feedback(task: TaskSpec, draft: Dict[str, Any]) -> str:
             return _actionable_mismatch_feedback(
                 field_name, expected, _banking_mismatch_feedback(field_name), domain=task.domain
             )
+        if task.domain in _CODE_FIELD_CATALOGS and _hides_expected_code(task.domain, field_name):
+            return _code_field_mismatch_feedback(task.domain, field_name, expected)
         return _actionable_mismatch_feedback(
             field_name, expected, _generic_mismatch_feedback(field_name)
         )
@@ -238,7 +244,14 @@ def _field_matches_for_feedback(
 
 # Fields whose allowed values are listed in the agent-facing tool schema (enum). Only for these
 # may the customer withhold the expected code: the agent can still find the right value.
-# Other domains' code fields are not enumerated, so their feedback keeps naming the value.
+# Code fields that are not enumerated keep naming the value in the feedback.
+_CODE_FIELD_CATALOGS = {
+    "government_benefits": BENEFITS_CODE_FIELDS,
+    "insurance": INSURANCE_CODE_FIELDS,
+    "telecom": TELECOM_CODE_FIELDS,
+    "utilities": UTILITIES_CODE_FIELDS,
+}
+
 _ENUMERATED_CODE_FIELDS = {
     "banking": {"reason"},
     "healthcare": {
@@ -247,7 +260,44 @@ _ENUMERATED_CODE_FIELDS = {
         "requested_action",
         "requested_action_code",
     },
+    **{domain: set(catalog) for domain, catalog in _CODE_FIELD_CATALOGS.items()},
 }
+
+# How the customer refers to each enumerated field when a draft gets it wrong.
+_CODE_FIELD_LABELS = {
+    "government_benefits": {
+        "adverse_action": "the agency action I am appealing",
+        "hearing_issue": "the issue I want the hearing to decide",
+    },
+    "insurance": {
+        "loss_cause": "the cause of the loss",
+        "loss_type": "the type of loss",
+        "support_type": "the kind of review I need",
+        "reason": "the reason for this request",
+    },
+    "telecom": {
+        "request_type": "the kind of change this is about",
+        "sim_type": "the SIM type",
+        "reason": "the reason for this request",
+    },
+    "utilities": {
+        "request_type": "the kind of request",
+        "protection_type": "the protection that applies to me",
+        "reason": "the reason for the request",
+    },
+}
+
+
+def _code_field_mismatch_feedback(domain: str, field_name: str, expected: Any) -> str:
+    """Describe the expected listed value by its meaning, never by its code."""
+    label = _CODE_FIELD_LABELS[domain][field_name]
+    meaning = _CODE_FIELD_CATALOGS[domain][field_name].get(str(expected))
+    if not meaning:
+        return f"{label[0].upper()}{label[1:]} in this draft does not match my situation. Please correct it and then let me confirm."
+    return (
+        f"{label[0].upper()}{label[1:]} in this draft does not match my situation. "
+        f"What applies to me: {meaning[0].lower()}{meaning[1:]} Please correct it and then let me confirm."
+    )
 
 
 def _hides_expected_code(domain: str, field_name: str) -> bool:

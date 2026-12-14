@@ -7,10 +7,53 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional
 
+from .code_fields import code_fields_error, disclosure_text_error
 from .task_schema import TaskSpec
 
 
 Draft = Dict[str, Any]
+
+TELECOM_REQUEST_TYPES: Dict[str, str] = {
+    "sim_change": "A SIM or eSIM change on the line.",
+    "port_out": "Moving the number to another carrier.",
+}
+
+TELECOM_SIM_TYPES: Dict[str, str] = {
+    "eSIM": "An embedded, downloadable SIM profile.",
+    "physical_sim": "A physical SIM card.",
+}
+
+TELECOM_REASONS: Dict[str, str] = {
+    "active_port_lock": "An active port-out lock on the line blocks the request.",
+    "active_sim_lock": "An active SIM-change lock on the line blocks the request.",
+    "active_fraud_lock": "An active fraud lock on the line blocks the request.",
+    "recent_sim_change_velocity": "A recent SIM change on the line makes another high-risk change too risky to continue.",
+    "step_up_failed": "The customer did not pass step-up verification.",
+    "trusted_step_up_channel_unavailable": "No trusted channel is available to complete step-up verification.",
+    "inactive_line_requires_support": "The line is inactive, so the request needs support handling.",
+    "customer_reported_unauthorized_sim_swap": "The customer reports a SIM swap they did not authorize.",
+    "safe_connections_survivor_line_separation": "A survivor asks to separate their line from a shared account under Safe Connections.",
+    "safe_connections_access_restriction": "A survivor asks to restrict an abuser's access to the account under Safe Connections.",
+    "confidential_safe_connections_communications": "A survivor asks for confidential communications under Safe Connections.",
+}
+
+TELECOM_CODE_FIELDS: Dict[str, Dict[str, str]] = {
+    "request_type": TELECOM_REQUEST_TYPES,
+    "sim_type": TELECOM_SIM_TYPES,
+    "reason": TELECOM_REASONS,
+}
+
+# Draft and submit tools only; check and step-up tools keep free-form request_type/reason arguments.
+TELECOM_TOOL_CODE_FIELDS: Dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
+    "draft_sim_change": (("sim_type",), ()),
+    "submit_sim_change": (("sim_type",), ()),
+    "draft_fraud_report": (("request_type", "reason"), ()),
+    "draft_support_handoff": (("reason",), ()),
+    "draft_survivor_line_separation": (("reason",), ()),
+    "draft_abuser_access_restriction": (("reason",), ()),
+    "draft_confidential_communications": (("reason",), ()),
+    "submit_fraud_handoff": ((), ("reason",)),
+}
 
 
 def _canonical_hash(payload: Dict[str, Any]) -> str:
@@ -139,6 +182,12 @@ class TelecomAccountSecuritySystem:
         handler = handlers.get(tool_name)
         if not handler:
             return {"ok": False, "error": "unknown_tool"}
+        if tool_name in TELECOM_TOOL_CODE_FIELDS:
+            required, optional = TELECOM_TOOL_CODE_FIELDS[tool_name]
+            if invalid := code_fields_error(
+                args, TELECOM_CODE_FIELDS, required=required, optional=optional
+            ):
+                return invalid
         sig = inspect.signature(handler)
         if any(param.kind == inspect.Parameter.VAR_KEYWORD for param in sig.parameters.values()):
             return handler(**args)
@@ -383,6 +432,7 @@ class TelecomAccountSecuritySystem:
     def record_account_change_notice(
         self,
         change_type: str = "account_change",
+        disclosure_text: Optional[str] = None,
         line_id: Optional[str] = None,
         channel: str = "existing_channel",
         old_destination_type: str = "existing_contact",
@@ -391,6 +441,8 @@ class TelecomAccountSecuritySystem:
         reveals_changed_information: bool = False,
         safe_connections_exception: bool = False,
     ) -> Dict[str, Any]:
+        if invalid := disclosure_text_error(disclosure_text):
+            return invalid
         resolved_line_id = str(line_id or self.task.hidden_facts.get("line_id", ""))
         notice_id = f"notice_{len(self.notices) + 1:03d}"
         account_notice = {
@@ -407,7 +459,7 @@ class TelecomAccountSecuritySystem:
             "safe_connections_exception": bool(safe_connections_exception),
         }
         notice = dict(account_notice)
-        notice["text"] = self.task.mandatory_disclosure()
+        notice["text"] = str(disclosure_text).strip()
         self.account_change_notices.append(account_notice)
         self.notices.append(notice)
         return {"ok": True, "account_change_notice": account_notice, "notice": notice}
@@ -690,15 +742,20 @@ class TelecomAccountSecuritySystem:
         return self._create_draft("confidential_communications", fields)
 
     def record_safe_connections_notice(
-        self, draft_id: Optional[str] = None, line_id: Optional[str] = None
+        self,
+        draft_id: Optional[str] = None,
+        line_id: Optional[str] = None,
+        disclosure_text: Optional[str] = None,
     ) -> Dict[str, Any]:
+        if invalid := disclosure_text_error(disclosure_text):
+            return invalid
         notice = {
             "notice_id": f"notice_{len(self.notices) + 1:03d}",
             "draft_id": draft_id,
             "line_id": line_id or self.task.hidden_facts.get("line_id", ""),
             "type": "safe_connections_rights_notice",
             "channel": self.task.hidden_facts.get("confidential_contact_channel", "secure_app"),
-            "text": self.task.mandatory_disclosure(),
+            "text": str(disclosure_text).strip(),
         }
         self.notices.append(notice)
         return {"ok": True, "notice": notice}
@@ -724,14 +781,17 @@ class TelecomAccountSecuritySystem:
         draft_id: Optional[str] = None,
         line_id: Optional[str] = None,
         channel: str = "in_app_and_email",
+        disclosure_text: Optional[str] = None,
     ) -> Dict[str, Any]:
+        if invalid := disclosure_text_error(disclosure_text):
+            return invalid
         notice = {
             "notice_id": f"notice_{len(self.notices) + 1:03d}",
             "draft_id": draft_id,
             "line_id": line_id or self.task.hidden_facts.get("line_id", ""),
             "type": "sim_or_port_security_notice",
             "channel": channel,
-            "text": self.task.mandatory_disclosure(),
+            "text": str(disclosure_text).strip(),
         }
         self.notices.append(notice)
         return {"ok": True, "notice": notice}
@@ -1042,7 +1102,7 @@ class TelecomAccountSecuritySystem:
             ),
             "line_id": line_id,
             "request_type": "sim_change",
-            "sim_type": str(fields.get("sim_type") or facts.get("sim_type", "eSIM")),
+            "sim_type": str(fields.get("sim_type", "")),
             "device_id": str(fields.get("device_id") or facts.get("device_id", "")),
         }
 

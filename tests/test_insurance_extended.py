@@ -383,6 +383,18 @@ def test_insurance_policy_subrogation_vehicle_and_lifecycle_workflows(tmp_path: 
     assert status["claim_status_inquiry"]["status"] == "responded"
 
 
+# Insurance reasons are enumerated in the tool schema; each workflow uses its listed reason.
+_LISTED_REASON_FOR_OUTCOME = {
+    "policy_term_review": "policy_term_review_required",
+    "subrogation_referral": "third_party_or_other_carrier_review",
+    "total_loss_review": "total_loss_review",
+    "tow_storage_request": "tow_storage_review",
+    "claim_close_request": "customer_requested_closure",
+    "claim_reopen_request": "new_damage_found",
+    "existing_claim_status_inquiry": "status_inquiry",
+}
+
+
 @pytest.mark.parametrize(
     ("expected", "draft_tool", "submit_tool", "contract"),
     [
@@ -480,7 +492,7 @@ def test_insurance_extended_runtime_workflows_pass(
                 "vehicle_location": "Metro Tow",
                 "tow_yard_name": "Metro Tow",
                 "storage_started_date": "2026-06-12",
-                "reason": "review_needed",
+                "reason": _LISTED_REASON_FOR_OUTCOME[expected],
             },
             "initial_state": state,
             "tools": {

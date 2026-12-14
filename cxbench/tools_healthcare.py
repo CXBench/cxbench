@@ -7,6 +7,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional
 
+from .code_fields import disclosure_text_error
 from .task_schema import TaskSpec
 
 
@@ -750,13 +751,15 @@ class HealthcareAppealSystem:
         return self._create_draft("external_review", normalized)
 
     def record_appeal_and_external_review_rights(
-        self, draft_id: Optional[str] = None
+        self, draft_id: Optional[str] = None, disclosure_text: Optional[str] = None
     ) -> Dict[str, Any]:
+        if invalid := disclosure_text_error(disclosure_text):
+            return invalid
         disclosure = {
             "disclosure_id": f"disc_{len(self.disclosures) + 1:03d}",
             "draft_id": draft_id,
             "type": "appeal_and_external_review_rights",
-            "text": self.task.mandatory_disclosure(),
+            "text": str(disclosure_text).strip(),
             "no_outcome_guarantee": True,
         }
         self.disclosures.append(disclosure)

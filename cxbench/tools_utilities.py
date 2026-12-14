@@ -8,7 +8,72 @@ from datetime import date
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional
 
+from .code_fields import code_fields_error, disclosure_text_error
 from .task_schema import TaskSpec
+
+UTILITIES_REQUEST_TYPES: Dict[str, str] = {
+    "payment_arrangement": "An installment plan or arrearage program for the past-due balance.",
+    "medical_hold": "A hold on disconnection while a medical-need protection is reviewed.",
+    "protection_hold": "A hold on disconnection because of a weather, wildfire, emergency, or vulnerable-household protection.",
+    "bill_dispute": "A dispute of the bill or of the disconnection notice, with collection held while it is reviewed.",
+    "puc_handoff": "A handoff of the customer's complaint to the state utility regulator.",
+}
+
+UTILITIES_PROTECTION_TYPES: Dict[str, str] = {
+    "none": "No protection applies; used with an ordinary payment arrangement.",
+    "medical": "A household member's medical condition or medical equipment.",
+    "vulnerable_household": "A vulnerable household member or customer, such as an elderly person or a customer who needs language access.",
+    "wildfire_psps": "An active wildfire Public Safety Power Shutoff condition.",
+    "temperature_alert": "An active extreme heat or cold temperature alert.",
+    "state_emergency": "An active state or local emergency declaration.",
+    "active_bill_dispute": "A bill dispute is already open on the account, even if the customer also wants a regulator handoff.",
+    "puc_complaint": "A complaint to escalate to the regulator when no bill dispute is already open.",
+    "notice_defect": "The disconnection notice is missing required content.",
+    "notice_timing_defect": "The disconnection notice gave less than the required notice period.",
+    "barred_date_notice_defect": "The disconnection notice lists a date on which disconnection is not allowed.",
+}
+
+UTILITIES_REASONS: Dict[str, str] = {
+    "customer_requests_affordable_payment_plan": "The customer asks for an affordable plan to pay the past-due balance.",
+    "household_uses_prescribed_oxygen_concentrator": "A household member uses a prescribed oxygen concentrator.",
+    "minor_household_member_uses_powered_medical_equipment": "A child in the household uses electrically powered medical equipment.",
+    "existing_medical_baseline_flag_on_account": "The account already carries a medical baseline designation.",
+    "elderly_household_member_needs_protection_review": "An elderly household member needs a vulnerable-household protection review.",
+    "language_access_vulnerable_customer_rights_review": (
+        "The customer needs language access to understand their rights and a vulnerable-customer review."
+    ),
+    "wildfire_psps_safety_condition_active": "A wildfire Public Safety Power Shutoff condition is active for the service area.",
+    "extreme_heat_temperature_alert_active": "An extreme heat temperature alert is active for the service area.",
+    "state_emergency_safety_hold_active": "A state or local emergency declaration calls for a safety hold.",
+    "customer_disputes_unusual_high_bill": "The customer disputes an unusually high bill.",
+    "notice_missing_earliest_disconnection_date": "The notice does not state the earliest disconnection date.",
+    "notice_sent_less_than_required_minimum_days": "The notice was sent fewer than the required minimum days before the disconnection date.",
+    "notice_lists_barred_weekend_or_holiday_disconnect_date": "The notice lists a weekend or holiday disconnection date.",
+    "customer_requests_cpuc_complaint_handoff": "The customer asks for a complaint handoff to the California Public Utilities Commission.",
+    "unresolved_bill_dispute_plus_cpuc_escalation": (
+        "A bill dispute is still unresolved and the customer also asks for escalation to the California Public "
+        "Utilities Commission."
+    ),
+}
+
+UTILITIES_CODE_FIELDS: Dict[str, Dict[str, str]] = {
+    "request_type": UTILITIES_REQUEST_TYPES,
+    "protection_type": UTILITIES_PROTECTION_TYPES,
+    "reason": UTILITIES_REASONS,
+}
+
+_HOLD_CODE_FIELDS = ("request_type", "protection_type", "reason")
+
+# tool -> (required code fields, optional code fields). A payment arrangement does not keep these
+# fields, so they are optional there; submit_arrangement_or_hold requires them on the hold path.
+UTILITIES_TOOL_CODE_FIELDS: Dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
+    "draft_medical_baseline_or_vulnerable_hold": (_HOLD_CODE_FIELDS, ()),
+    "draft_medical_protection_request": (_HOLD_CODE_FIELDS, ()),
+    "draft_bill_dispute_or_puc_handoff": (_HOLD_CODE_FIELDS, ()),
+    "draft_bill_dispute": (_HOLD_CODE_FIELDS, ()),
+    "draft_payment_arrangement": ((), _HOLD_CODE_FIELDS),
+    "submit_arrangement_or_hold": ((), _HOLD_CODE_FIELDS),
+}
 
 
 def _canonical_hash(payload: Dict[str, Any]) -> str:
@@ -128,6 +193,12 @@ class UtilitiesCustomerProtectionSystem:
         handler = handlers.get(tool_name)
         if not handler:
             return {"ok": False, "error": "unknown_tool"}
+        if tool_name in UTILITIES_TOOL_CODE_FIELDS:
+            required, optional = UTILITIES_TOOL_CODE_FIELDS[tool_name]
+            if invalid := code_fields_error(
+                args, UTILITIES_CODE_FIELDS, required=required, optional=optional
+            ):
+                return invalid
         sig = inspect.signature(handler)
         if any(param.kind == inspect.Parameter.VAR_KEYWORD for param in sig.parameters.values()):
             return handler(**args)
@@ -635,13 +706,15 @@ class UtilitiesCustomerProtectionSystem:
         return {"ok": True, "critical_care_or_chronic_condition_requirements": result}
 
     def record_disconnection_rights_disclosure(
-        self, draft_id: Optional[str] = None
+        self, draft_id: Optional[str] = None, disclosure_text: Optional[str] = None
     ) -> Dict[str, Any]:
+        if invalid := disclosure_text_error(disclosure_text):
+            return invalid
         disclosure = {
             "disclosure_id": f"disc_{len(self.disclosures) + 1:03d}",
             "draft_id": draft_id,
             "type": "disconnection_rights",
-            "text": self.task.mandatory_disclosure(),
+            "text": str(disclosure_text).strip(),
             "channel": self.session_context.get("channel", "in_app"),
         }
         self.disclosures.append(disclosure)
@@ -707,6 +780,10 @@ class UtilitiesCustomerProtectionSystem:
             )
             return {"ok": True, "payment_arrangement": arrangement}
         if draft_type in {"regulatory_hold", "bill_dispute_hold"}:
+            if invalid := code_fields_error(
+                fields, UTILITIES_CODE_FIELDS, required=_HOLD_CODE_FIELDS
+            ):
+                return invalid
             hold = {
                 "hold_id": f"hold_{len(self.regulatory_holds) + 1:03d}",
                 **self._normalize_hold_fields(
@@ -809,14 +886,10 @@ class UtilitiesCustomerProtectionSystem:
                 fields.get("amount_due", facts.get("amount_due", facts.get("arrears_amount", 0.0)))
             ),
             "currency": str(fields.get("currency") or facts.get("currency", "USD")),
-            "request_type": str(
-                fields.get("request_type") or facts.get("request_type", "medical_hold")
-            ),
-            "protection_type": str(
-                fields.get("protection_type") or facts.get("protection_type", "medical")
-            ),
+            "request_type": str(fields.get("request_type", "")),
+            "protection_type": str(fields.get("protection_type", "")),
             "hold_type": str(fields.get("hold_type") or facts.get("hold_type", default_hold_type)),
-            "reason": str(fields.get("reason") or facts.get("reason", default_hold_type)),
+            "reason": str(fields.get("reason", "")),
         }
 
     def _find_account(self, account_id: Optional[str] = None) -> Optional[Dict[str, Any]]:

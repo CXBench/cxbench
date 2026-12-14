@@ -1400,13 +1400,13 @@ def test_mismatch_feedback_names_value_for_non_enumerated_code_fields():
 
     task = TaskSpec.load(TASK)
     facts = dict(task.hidden_facts)
-    facts["request_type"] = "bill_dispute"
+    facts["term_status"] = "not_yet_effective"
     other = replace(
-        task, domain="utilities", hidden_facts=facts, confirmation_contract=["request_type"]
+        task, domain="insurance", hidden_facts=facts, confirmation_contract=["term_status"]
     )
-    feedback = draft_mismatch_feedback(other, {"fields": {"request_type": "payment_arrangement"}})
-    # Utilities codes are not enumerated in the schema, so the customer still names the value.
-    assert "bill_dispute" in feedback
+    feedback = draft_mismatch_feedback(other, {"fields": {"term_status": "lapsed"}})
+    # term_status is copied from the policy-term check result, not enumerated, so the customer still names the value.
+    assert "not_yet_effective" in feedback
 
 
 def _sim_reject_step(task, draft, reject_reason="amount is wrong"):

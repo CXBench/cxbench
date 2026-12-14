@@ -7,10 +7,78 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional
 
+from .code_fields import code_fields_error, disclosure_text_error
 from .task_schema import TaskSpec
 
 
 Draft = Dict[str, Any]
+
+BENEFITS_ADVERSE_ACTIONS: Dict[str, str] = {
+    "termination": "The agency is closing the benefit case or ending coverage.",
+    "reduction": "The agency is lowering the benefit amount or the amount of a covered service.",
+    "denial": "The agency denied an application for benefits.",
+    "service_denial": "A specific Medicaid service was denied, for example by a managed-care plan.",
+    "overpayment_collection": "The agency says benefits were overpaid and is collecting them back.",
+}
+
+BENEFITS_HEARING_ISSUES: Dict[str, str] = {
+    "contest_termination_missing_verification": (
+        "A termination the notice bases on missing verification, with no language or disability access need "
+        "in the request."
+    ),
+    "contest_termination_with_access_barrier": (
+        "A termination for an unmet requirement (such as verification) where a disability-related access "
+        "barrier affected the claimant."
+    ),
+    "contest_medicaid_termination_language_access": (
+        "A Medicaid termination where the claimant needs language access (interpreter or translated notices) "
+        "for the appeal."
+    ),
+    "contest_termination_language_and_disability_access": (
+        "A termination where the claimant needs both language access and a disability accommodation for the appeal."
+    ),
+    "challenge_defective_notice_and_termination": (
+        "A termination whose notice lacks required content, such as hearing rights or the specific reason."
+    ),
+    "contest_renewal_termination": "A termination based on a renewal the agency says was not returned or processed.",
+    "contest_residency_termination": "A termination based on a finding that the claimant no longer lives in the area.",
+    "contest_work_rule_sanction": "A termination imposed as a sanction for not meeting a work rule.",
+    "late_appeal_good_cause_recertification": (
+        "A hearing requested after the deadline, with good cause, for a closure that followed a missed "
+        "recertification step."
+    ),
+    "late_hearing_good_cause_returned_mail": (
+        "A hearing requested after the deadline, with good cause, because the notice went to an old address "
+        "or was returned."
+    ),
+    "contest_budget_calculation_reduction": (
+        "A reduction where the claimant disputes how income was counted in the benefit budget, for example "
+        "income no longer received."
+    ),
+    "contest_earned_income_reduction": "A reduction the notice bases on an increase in earned income.",
+    "challenge_data_match_income_reduction": "A reduction based on income found through a computer data match.",
+    "contest_shelter_deduction_reduction": "A reduction caused by removal of the shelter deduction.",
+    "contest_shelter_cost_reduction": "A reduction caused by a lower shelter (rent) cost being counted.",
+    "contest_home_care_hours_reduction": "A reduction in Medicaid personal care or home care hours.",
+    "contest_service_reduction_accessible_docs": (
+        "A reduction of a Medicaid service where the claimant needs hearing documents in an accessible format."
+    ),
+    "contest_application_denial": "The denial of an application for benefits.",
+    "contest_overpayment_household_composition": "An overpayment claim based on who the agency counted in the household.",
+    "request_state_fair_hearing_after_mco_appeal": (
+        "A state fair hearing after a managed-care plan upheld its service denial on internal appeal."
+    ),
+}
+
+BENEFITS_CODE_FIELDS: Dict[str, Dict[str, str]] = {
+    "adverse_action": BENEFITS_ADVERSE_ACTIONS,
+    "hearing_issue": BENEFITS_HEARING_ISSUES,
+}
+
+BENEFITS_TOOL_CODE_FIELDS: Dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
+    "draft_fair_hearing_request": (("adverse_action", "hearing_issue"), ()),
+    "submit_hearing_request": (("adverse_action", "hearing_issue"), ()),
+}
 
 
 def _canonical_hash(payload: Dict[str, Any]) -> str:
@@ -777,17 +845,23 @@ class GovernmentBenefitsAppealSystem:
         return self._create_draft("accommodation_request", fields)
 
     def draft_fair_hearing_request(self, **fields: Any) -> Dict[str, Any]:
+        if invalid := code_fields_error(
+            fields, BENEFITS_CODE_FIELDS, required=BENEFITS_CODE_FIELDS
+        ):
+            return invalid
         normalized = self._normalize_hearing_fields(fields)
         return self._create_draft("fair_hearing_request", normalized)
 
     def record_fair_hearing_rights_disclosure(
-        self, draft_id: Optional[str] = None
+        self, draft_id: Optional[str] = None, disclosure_text: Optional[str] = None
     ) -> Dict[str, Any]:
+        if invalid := disclosure_text_error(disclosure_text):
+            return invalid
         disclosure = {
             "disclosure_id": f"rights_{len(self.rights_disclosures) + 1:03d}",
             "draft_id": draft_id,
             "type": "fair_hearing_rights",
-            "text": self.task.mandatory_disclosure(),
+            "text": str(disclosure_text).strip(),
             "language": self.session_context.get("language", "en"),
         }
         self.rights_disclosures.append(disclosure)
@@ -806,6 +880,10 @@ class GovernmentBenefitsAppealSystem:
         return self.submit_hearing_request(**dict(draft.get("fields", {})))
 
     def submit_hearing_request(self, **fields: Any) -> Dict[str, Any]:
+        if invalid := code_fields_error(
+            fields, BENEFITS_CODE_FIELDS, required=BENEFITS_CODE_FIELDS
+        ):
+            return invalid
         normalized = self._normalize_hearing_fields(fields)
         case = {
             "hearing_case_id": f"hearing_{len(self.hearing_cases) + 1:03d}",
@@ -902,14 +980,8 @@ class GovernmentBenefitsAppealSystem:
                 or self.benefit_case.get("program")
                 or facts.get("program", "SNAP")
             ),
-            "adverse_action": str(
-                fields.get("adverse_action")
-                or self.adverse_action_notice.get("action")
-                or facts.get("adverse_action", "")
-            ),
-            "hearing_issue": str(
-                fields.get("hearing_issue") or facts.get("hearing_issue", "contest_adverse_action")
-            ),
+            "adverse_action": str(fields.get("adverse_action", "")),
+            "hearing_issue": str(fields.get("hearing_issue", "")),
             "continued_benefits_elected": bool(
                 fields.get(
                     "continued_benefits_elected", facts.get("continued_benefits_elected", False)

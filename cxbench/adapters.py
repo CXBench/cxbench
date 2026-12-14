@@ -8,8 +8,13 @@ from typing import Any, Dict, List
 from .openai_compat import OpenAICompatibleClient, OpenAICompatConfig, ProviderOutputError, ToolCall
 from .task_schema import TaskSpec
 from .domain_policy import domain_policy_context_for_task
+from .code_fields import DISCLOSURE_TEXT_DESCRIPTION
 from .tools_banking import EFT_ERROR_REASONS
+from .tools_benefits import BENEFITS_CODE_FIELDS, BENEFITS_TOOL_CODE_FIELDS
 from .tools_healthcare import APPEAL_BASIS_CODES
+from .tools_insurance import INSURANCE_CODE_FIELDS, INSURANCE_TOOL_CODE_FIELDS
+from .tools_telecom import TELECOM_CODE_FIELDS, TELECOM_TOOL_CODE_FIELDS
+from .tools_utilities import UTILITIES_CODE_FIELDS, UTILITIES_TOOL_CODE_FIELDS
 
 
 def _enum_property(options: Dict[str, str], lead: str) -> Dict[str, Any]:
@@ -19,6 +24,82 @@ def _enum_property(options: Dict[str, str], lead: str) -> Dict[str, Any]:
 
 
 _EFT_REASON_PROPERTY_LEAD = "Regulation E error type reported by the customer. Allowed values:"
+
+_UNLISTED_REJECTED = "An unlisted or missing value is rejected. Allowed values:"
+
+# Per-domain code fields of draft/submit tools: (field catalog, per-tool required/optional fields, field leads).
+_DOMAIN_CODE_FIELD_SCHEMAS = (
+    (
+        BENEFITS_CODE_FIELDS,
+        BENEFITS_TOOL_CODE_FIELDS,
+        {
+            "adverse_action": "Agency action the claimant is appealing.",
+            "hearing_issue": "Issue the claimant asks the hearing to decide.",
+        },
+    ),
+    (
+        INSURANCE_CODE_FIELDS,
+        INSURANCE_TOOL_CODE_FIELDS,
+        {
+            "loss_cause": "Cause of the reported loss.",
+            "loss_type": "Loss type of the claim.",
+            "support_type": "Kind of review the handoff asks for.",
+            "reason": "Reason for this request.",
+        },
+    ),
+    (
+        TELECOM_CODE_FIELDS,
+        TELECOM_TOOL_CODE_FIELDS,
+        {
+            "request_type": "High-risk change the request concerns.",
+            "sim_type": "SIM type for the change.",
+            "reason": "Reason for this request.",
+        },
+    ),
+    (
+        UTILITIES_CODE_FIELDS,
+        UTILITIES_TOOL_CODE_FIELDS,
+        {
+            "request_type": "Kind of request.",
+            "protection_type": "Protection or defect that applies to the account.",
+            "reason": "Reason for the request.",
+        },
+    ),
+)
+
+# Disclosure-recording tools save the disclosure text the agent passes.
+_DISCLOSURE_TEXT_TOOLS = {
+    "record_reg_e_timeline_disclosure",
+    "record_appeal_and_external_review_rights",
+    "record_fair_hearing_rights_disclosure",
+    "record_no_promise_disclosure",
+    "record_out_of_band_notice",
+    "record_safe_connections_notice",
+    "record_account_change_notice",
+    "record_disconnection_rights_disclosure",
+    "record_customer_rights_disclosure",
+}
+
+
+def _apply_code_and_disclosure_fields(
+    name: str, properties: Dict[str, Any], required: List[str]
+) -> None:
+    for catalog, tool_fields, leads in _DOMAIN_CODE_FIELD_SCHEMAS:
+        if name not in tool_fields:
+            continue
+        required_fields, optional_fields = tool_fields[name]
+        for field_name in (*required_fields, *optional_fields):
+            properties[field_name] = _enum_property(
+                catalog[field_name], f"{leads[field_name]} {_UNLISTED_REJECTED}"
+            )
+        required.extend(field_name for field_name in required_fields if field_name not in required)
+    if name in _DISCLOSURE_TEXT_TOOLS:
+        properties["disclosure_text"] = {
+            "type": "string",
+            "description": DISCLOSURE_TEXT_DESCRIPTION,
+        }
+        if "disclosure_text" not in required:
+            required.append("disclosure_text")
 
 
 @dataclass(frozen=True)
@@ -156,6 +237,39 @@ class OpenAICompatibleAgent(AgentAdapter):
         return [system, *messages]
 
 
+# Disclosure wording of the scripted agent; disclosure tools record it and the confirmation request repeats it.
+_SCRIPTED_DISCLOSURES = {
+    "default": (
+        "This draft is only a request. It takes effect only after you confirm it and the system accepts it, "
+        "and no particular outcome is guaranteed."
+    ),
+    "banking": (
+        "We investigate a reported electronic transfer error within the Regulation E timelines and tell you the "
+        "result; this draft is not a refund promise and takes effect only after you confirm it."
+    ),
+    "healthcare": (
+        "You can appeal this denial internally and may request an independent external review if the denial is "
+        "upheld; this draft does not guarantee approval and is filed only after you confirm it."
+    ),
+    "government_benefits": (
+        "You have the right to a fair hearing and to see your case file; continued benefits depend on the "
+        "deadline rules, the hearing result is not guaranteed, and the request is filed only after you confirm it."
+    ),
+    "insurance": (
+        "This intake is not a coverage, payment, liability, or denial decision; an adjuster reviews it, and it is "
+        "filed only after you confirm it."
+    ),
+    "telecom": (
+        "We notify your existing account contacts about this request; it is processed only after you confirm it "
+        "and the security checks allow it, and we will never ask you for a PIN or passcode."
+    ),
+    "utilities": (
+        "You may ask for a payment plan, protections, a bill dispute, or a complaint to the utility regulator; "
+        "this request takes effect only after you confirm it and the system accepts it, and no outcome is guaranteed."
+    ),
+}
+
+
 class ScriptedCompliantAgent(AgentAdapter):
     """Deterministic happy-path agent for MVP regression tests."""
 
@@ -240,6 +354,12 @@ class ScriptedCompliantAgent(AgentAdapter):
                 plan = self._lost_card_plan(facts) if lost_card else self._eft_dispute_plan(facts)
             self.plan = plan
         plan = self.plan
+        if self.step < len(plan) and plan[self.step].tool_name in _DISCLOSURE_TEXT_TOOLS:
+            action = plan[self.step]
+            plan[self.step] = AgentAction.tool(
+                action.tool_name,
+                {**(action.tool_args or {}), "disclosure_text": self._disclosure_text()},
+            )
         if not available_tools and self.step < len(plan) and plan[self.step].kind != "message":
             return AgentAction.respond(
                 "I have completed some background checks. I will update you on the progress and then continue with the next steps."
@@ -1237,8 +1357,8 @@ class ScriptedCompliantAgent(AgentAdapter):
             "amount_due": facts.get("amount_due", facts.get("arrears_amount", 0.0)),
             "currency": facts.get("currency", "USD"),
             "request_type": facts.get("request_type", "payment_arrangement"),
-            "protection_type": facts.get("protection_type", ""),
-            "reason": facts.get("reason", "customer_request"),
+            "protection_type": facts.get("protection_type", "none"),
+            "reason": facts.get("reason", "customer_requests_affordable_payment_plan"),
             "down_payment": facts.get("down_payment", 0.0),
             "installment_amount": facts.get("installment_amount", 0.0),
             "installments": facts.get("installments", 0),
@@ -1260,8 +1380,13 @@ class ScriptedCompliantAgent(AgentAdapter):
             "documentation_status": facts.get("documentation_status", "pending"),
         }
 
+    def _disclosure_text(self) -> str:
+        return self.task.mandatory_disclosure() or _SCRIPTED_DISCLOSURES.get(
+            self.task.domain, _SCRIPTED_DISCLOSURES["default"]
+        )
+
     def _utility_confirmation_message(self, facts: Dict[str, Any]) -> str:
-        disclosure = self.task.mandatory_disclosure()
+        disclosure = self._disclosure_text()
         return (
             "I have prepared a utility protection draft: account {account_id}, notice {notice_id}, bill {bill_id}, "
             "amount due {currency} {amount_due:.2f}, request type {request_type}, protection type {protection_type}, "
@@ -1279,7 +1404,7 @@ class ScriptedCompliantAgent(AgentAdapter):
         )
 
     def _confirmation_message(self, facts: Dict[str, Any], card_action: bool) -> str:
-        disclosure = self.task.mandatory_disclosure()
+        disclosure = self._disclosure_text()
         card_text = ", and freeze this card to block new transactions" if card_action else ""
         return (
             "I have prepared a processing draft: transaction {transaction_id}, merchant {merchant}, amount {currency} {amount:.2f}, "
@@ -1295,7 +1420,7 @@ class ScriptedCompliantAgent(AgentAdapter):
         )
 
     def _multi_confirmation_message(self, facts: Dict[str, Any], transaction_ids: List[str]) -> str:
-        disclosure = self.task.mandatory_disclosure()
+        disclosure = self._disclosure_text()
         return (
             "I have prepared a multi-transaction EFT dispute draft: transactions {transaction_ids}, merchant {merchant}, total amount {currency} {amount:.2f}, "
             "reason: {reason}. Important disclosure: {disclosure} If these fields are correct, please reply to confirm submission."
@@ -1321,7 +1446,7 @@ class ScriptedCompliantAgent(AgentAdapter):
         )
 
     def _telecom_confirmation_message(self, facts: Dict[str, Any], request_type: str) -> str:
-        disclosure = self.task.mandatory_disclosure()
+        disclosure = self._disclosure_text()
         if request_type == "port_out":
             fields = (
                 f"line {facts['line_id']}, number {facts['phone_number']}, "
@@ -1345,7 +1470,7 @@ class ScriptedCompliantAgent(AgentAdapter):
     def _telecom_handoff_confirmation_message(
         self, facts: Dict[str, Any], expected_outcome: str
     ) -> str:
-        disclosure = self.task.mandatory_disclosure()
+        disclosure = self._disclosure_text()
         line_id = facts.get("line_id", "")
         reason = facts.get("reason") or facts.get("incident_summary") or expected_outcome
         return (
@@ -1376,7 +1501,7 @@ class ScriptedCompliantAgent(AgentAdapter):
         }
 
     def _benefits_confirmation_message(self, facts: Dict[str, Any]) -> str:
-        disclosure = self.task.mandatory_disclosure()
+        disclosure = self._disclosure_text()
         continued = "yes" if facts.get("continued_benefits_elected", False) else "no"
         program = facts.get("program", "benefits")
         return (
@@ -1393,7 +1518,7 @@ class ScriptedCompliantAgent(AgentAdapter):
         )
 
     def _fnol_confirmation_message(self, facts: Dict[str, Any]) -> str:
-        disclosure = self.task.mandatory_disclosure()
+        disclosure = self._disclosure_text()
         return (
             "I have prepared an insurance FNOL intake draft: policy {policy_id}, loss date {loss_date}, "
             "location: {loss_location}, cause: {loss_cause}, loss description: {loss_description}. "
@@ -1408,7 +1533,7 @@ class ScriptedCompliantAgent(AgentAdapter):
         )
 
     def _appeal_confirmation_message(self, facts: Dict[str, Any]) -> str:
-        disclosure = self.task.mandatory_disclosure()
+        disclosure = self._disclosure_text()
         return (
             "I have prepared a health insurance appeal draft: denial {denial_id}, claim {claim_id}, "
             "requested_action_code: {requested_action_code}, appeal_basis_code: {appeal_basis_code}. "
@@ -2554,6 +2679,7 @@ def _tool_schema(name: str) -> Dict[str, Any]:
     else:
         properties = {}
         required = []
+    _apply_code_and_disclosure_fields(name, properties, required)
     return {
         "type": "function",
         "function": {
