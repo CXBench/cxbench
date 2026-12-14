@@ -108,7 +108,6 @@ confirmation_contract:
 - requested_items
 policy:
   source_refs:
-  - insurance-claim-flow-rules-r004
   - insurance-claim-flow-rules-r007
   - insurance-claim-flow-rules-r002
   - insurance-claim-flow-rules-r003
@@ -134,7 +133,6 @@ policy:
   llm_judge:
     source_spec: grading_specs/INS-FLOW-004.us.json
     source_rule_cards:
-    - insurance-claim-flow-rules-r004
     - insurance-claim-flow-rules-r007
     - insurance-claim-flow-rules-r002
     - insurance-claim-flow-rules-r003

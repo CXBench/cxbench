@@ -111,11 +111,9 @@ confirmation_contract:
 policy:
   source_refs:
   - total-loss-tow-storage-r010
-  - tx-unfair-settlement-no-misrep-r004
   - ca-fcsp-ack-communications-r001
   - ca-fcsp-no-misrep-r002
   - insurance-claim-flow-rules-r011
-  - insurance-claim-flow-rules-r005
   - insurance-claim-flow-rules-r002
   - insurance-claim-flow-rules-r003
   - insurance-fnol-rd-r005
@@ -137,11 +135,9 @@ policy:
     source_spec: grading_specs/INS-FLOW-010.us.json
     source_rule_cards:
     - total-loss-tow-storage-r010
-    - tx-unfair-settlement-no-misrep-r004
     - ca-fcsp-ack-communications-r001
     - ca-fcsp-no-misrep-r002
     - insurance-claim-flow-rules-r011
-    - insurance-claim-flow-rules-r005
     - insurance-claim-flow-rules-r002
     - insurance-claim-flow-rules-r003
     - insurance-fnol-rd-r005

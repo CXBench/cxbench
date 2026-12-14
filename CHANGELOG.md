@@ -42,7 +42,11 @@ changed.
   in the corpus and are listed as retired in `domain_index.json`.
 - Insurance: all 20 tasks cite California claim-handling rules but placed the
   loss in Richmond, VA. The loss location is now Sacramento, CA. Rule cards are
-  unchanged; four tasks also cite Texas Insurance Code rules.
+  unchanged.
+- Insurance: Texas rule-card references are removed from the 8 tasks that cited
+  them alongside California rules, and the agent-facing insurance rules
+  (`data/compliance/insurance_claim_flow_rules_agent.md`) exclude the Texas
+  sections. The full rules file remains the rule-card source record.
 - Government benefits, insurance, telecom, utilities: confirmation-contract code
   fields are enumerated in the draft and submit tools, each code with a one-line
   meaning: `adverse_action`, `hearing_issue`; `loss_cause`, `loss_type`,

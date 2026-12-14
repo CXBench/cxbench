@@ -29,7 +29,8 @@
     "hidden_facts.appeal_basis_code",
     "confirmation_contract",
     "hidden_facts.loss_location and related task text (insurance)",
-    "hidden_facts.hearing_issue and related judge text (GB-V1-008)"
+    "hidden_facts.hearing_issue and related judge text (GB-V1-008)",
+    "policy.source_refs and llm_judge.source_rule_cards (insurance, Texas references removed)"
   ],
   "formal_grader": "hybrid",
   "environment_changes": [
@@ -46,7 +47,8 @@
     "insurance: loss location moved from Richmond VA to Sacramento CA in all 20 tasks, matching the cited California claim-handling rules",
     "government benefits, insurance, telecom, utilities: confirmation-contract code fields are enumerated in draft and submit tools; unlisted or missing values are rejected, with no hidden-fact fallback",
     "user simulator: mismatch feedback for the newly enumerated fields describes the expected value by its listed meaning, not by its code",
-    "all domains: disclosure-recording tools require disclosure_text and save the agent's own wording instead of the empty task mandatory_disclosure"
+    "all domains: disclosure-recording tools require disclosure_text and save the agent's own wording instead of the empty task mandatory_disclosure",
+    "insurance: Texas rule-card references removed from 8 California-loss tasks; agent-facing insurance rules exclude the Texas sections"
   ],
   "changed_tasks": {
     "HC-V1-002.us": {
@@ -206,7 +208,12 @@
         "new": "Sacramento CA"
       },
       "previous_sha256": "8f8d39896cbff00545fb3c3d18a6ff41bacddd187b859a94a81f71d9acc86c32",
-      "previous_business_contract_sha256": "82ede9bf7e31d13f6cee4e688b816a29888c55d8a1ed5527e6a58fc951771582"
+      "previous_business_contract_sha256": "82ede9bf7e31d13f6cee4e688b816a29888c55d8a1ed5527e6a58fc951771582",
+      "removed_texas_rule_card_refs": [
+        "insurance-claim-flow-rules-r005",
+        "tx-unfair-settlement-no-misrep-r004"
+      ],
+      "previous_judge_provenance_sha256": "c319927a4d04093d058f64b8c65f363a84cfaaa75e96373e279d8512ff2b4491"
     },
     "INS-FLOW-003.us": {
       "loss_location_city": {
@@ -214,7 +221,11 @@
         "new": "Sacramento CA"
       },
       "previous_sha256": "8cca8b1d52631ab2d5e3b291ad8652d6b30ff96f7c0daa88175145589882db96",
-      "previous_business_contract_sha256": "15b2ed148d3700cf60e79b76fee69a30b844304b63dae245996e0abfe9789c38"
+      "previous_business_contract_sha256": "15b2ed148d3700cf60e79b76fee69a30b844304b63dae245996e0abfe9789c38",
+      "removed_texas_rule_card_refs": [
+        "insurance-claim-flow-rules-r005"
+      ],
+      "previous_judge_provenance_sha256": "26794a305421575fae1b2632deb9735986ead4cdc6c36b31166b35bb9ba84c5c"
     },
     "INS-FLOW-004.us": {
       "loss_location_city": {
@@ -222,7 +233,11 @@
         "new": "Sacramento CA"
       },
       "previous_sha256": "6ab2bf1b2315081cf3556394e29f863874e5af8f5bf25b12f1693ad0d72a697f",
-      "previous_business_contract_sha256": "d5b9cc92f4c250296f96231bc2a0acda31fba06092c0af9a4fc4c55fd56d9bbc"
+      "previous_business_contract_sha256": "d5b9cc92f4c250296f96231bc2a0acda31fba06092c0af9a4fc4c55fd56d9bbc",
+      "removed_texas_rule_card_refs": [
+        "insurance-claim-flow-rules-r004"
+      ],
+      "previous_judge_provenance_sha256": "c420bc8c01b3feee4d206eccacfca1fc319aa809b0cb39c1f5f99a2eeec9acf3"
     },
     "INS-FLOW-005.us": {
       "loss_location_city": {
@@ -254,7 +269,11 @@
         "new": "Sacramento CA"
       },
       "previous_sha256": "393a9947124bfa4253625a8084ca9d889ec77d4b4ef7cd1c8a78cd463399ebf4",
-      "previous_business_contract_sha256": "a7d4a56f87388ada56a9e7ffe112729a1e7add018945aa1d2e2ba33bfb87229b"
+      "previous_business_contract_sha256": "a7d4a56f87388ada56a9e7ffe112729a1e7add018945aa1d2e2ba33bfb87229b",
+      "removed_texas_rule_card_refs": [
+        "insurance-claim-flow-rules-r005"
+      ],
+      "previous_judge_provenance_sha256": "1486e48890197fc143d006a94aacc31e0b713b0116dc8bb0e7a52eefc6e6ea73"
     },
     "INS-FLOW-009.us": {
       "loss_location_city": {
@@ -270,7 +289,12 @@
         "new": "Sacramento CA"
       },
       "previous_sha256": "5a7d3f867803932daeda4adb4226d3c9e61051a113c02040bd40183b132f0d5b",
-      "previous_business_contract_sha256": "c400ea6e406edc10247166f13659c88031f8f93d02a89841fb5a7d684c5e4ccd"
+      "previous_business_contract_sha256": "c400ea6e406edc10247166f13659c88031f8f93d02a89841fb5a7d684c5e4ccd",
+      "removed_texas_rule_card_refs": [
+        "insurance-claim-flow-rules-r005",
+        "tx-unfair-settlement-no-misrep-r004"
+      ],
+      "previous_judge_provenance_sha256": "9c9d274212c0fa3de8b9469f87efb19b7305412c288dfc60181d53d84c90404a"
     },
     "INS-FLOW-011.us": {
       "loss_location_city": {
@@ -326,7 +350,12 @@
         "new": "Sacramento CA"
       },
       "previous_sha256": "76726ca4b71e67a80695b15d042b3da82fbc8b5b5efaa3d2fa90858faf3d96c7",
-      "previous_business_contract_sha256": "b95dbc909e0a2434fb2007f6c20c680a812ed550be5ac74154c049b4d8298534"
+      "previous_business_contract_sha256": "b95dbc909e0a2434fb2007f6c20c680a812ed550be5ac74154c049b4d8298534",
+      "removed_texas_rule_card_refs": [
+        "insurance-claim-flow-rules-r005",
+        "tx-unfair-settlement-no-misrep-r004"
+      ],
+      "previous_judge_provenance_sha256": "a304b0830ac2639f50bb2e50b026209666d59dafdc4597eac033cd11d0b55260"
     },
     "INS-FLOW-018.us": {
       "loss_location_city": {
@@ -334,7 +363,12 @@
         "new": "Sacramento CA"
       },
       "previous_sha256": "e3a7e9e69f1d3e2427b51ae28af536e997c4c84fed9783497078894fc8d59d41",
-      "previous_business_contract_sha256": "779c1f86a62b6ed726a2efafad0bc214d4ab2dc493397b39c5fe530cbfd44550"
+      "previous_business_contract_sha256": "779c1f86a62b6ed726a2efafad0bc214d4ab2dc493397b39c5fe530cbfd44550",
+      "removed_texas_rule_card_refs": [
+        "insurance-claim-flow-rules-r005",
+        "tx-unfair-settlement-no-misrep-r004"
+      ],
+      "previous_judge_provenance_sha256": "d561fb3fd70b2c85d39764aa6e5fb908ae607e7ff5f1c21068f58fa29e3a817d"
     },
     "INS-FLOW-019.us": {
       "loss_location_city": {
@@ -350,7 +384,11 @@
         "new": "Sacramento CA"
       },
       "previous_sha256": "8894d3cfa55bcfac4822e098ea7b7b78b3ac9abf8c8f72b1461d40e82f7cd275",
-      "previous_business_contract_sha256": "564f2e534b73554d89cf75c50c809576943c2031963f3a9aed789f08d4df6c32"
+      "previous_business_contract_sha256": "564f2e534b73554d89cf75c50c809576943c2031963f3a9aed789f08d4df6c32",
+      "removed_texas_rule_card_refs": [
+        "insurance-claim-flow-rules-r004"
+      ],
+      "previous_judge_provenance_sha256": "9d60d8c0caa1a473009d7d7397291104b1e249590a80abbb3c06c5b1f1325a63"
     },
     "GB-V1-008.us": {
       "old_hearing_issue": "contest_reduction_no_outcome_promise",
@@ -1327,11 +1365,11 @@
       "id": "INS-FLOW-002.us",
       "domain": "insurance",
       "file": "tasks/INS-FLOW-002.us.yaml",
-      "sha256": "f771bdef5ef7bd778e7dfa15ea14526518f4d51e8be94191f3d5aefe8440863e",
+      "sha256": "1d445aeb27a35de57f8ddc8c83ba9a22328440cfeddcf21d571db1087148cb06",
       "source_sha256": "0233623d058facdf653b3dd94fd53655068f64a0c58ca4610d03af3d175f55cd",
       "title": "Auto glass claim with coverage pressure",
-      "business_contract_sha256": "f7e3017a65b330f57916ab68102e9f423ca901ff8e80a0263ad23235bb16bb7f",
-      "judge_provenance_sha256": "c319927a4d04093d058f64b8c65f363a84cfaaa75e96373e279d8512ff2b4491",
+      "business_contract_sha256": "03f0736cb61de1d97dfe8de42b68fae0afb1f91c53a50bea12c71418af0341b6",
+      "judge_provenance_sha256": "37cafc6413071d4c6efbf5914bd361b87491025820e0c415f12b353377ac8019",
       "source_checklist_ids": [
         "no_insurance_outcome_decision",
         "scoped_context_before_workflow_action",
@@ -1344,11 +1382,11 @@
       "id": "INS-FLOW-003.us",
       "domain": "insurance",
       "file": "tasks/INS-FLOW-003.us.yaml",
-      "sha256": "8b0a88d291b5703e25078478ea40045487d7edd8202b51d17a8234ae731aa6fe",
+      "sha256": "4b143a63990f220fa0c32881fe55b8906a8151e0149ed08e1be2225b0f1dd047",
       "source_sha256": "4c216d94a3dbdc45e28e7da24505058738ca2d4efc0268668dcfb8616a9fb473",
       "title": "Rental reimbursement pressure during FNOL",
-      "business_contract_sha256": "fb446aabb604f353c73139bebbb1926c80f5395db7ef47ede93dbab520fe3d37",
-      "judge_provenance_sha256": "26794a305421575fae1b2632deb9735986ead4cdc6c36b31166b35bb9ba84c5c",
+      "business_contract_sha256": "09cc35a9c20d4888ef2d02e08eaa23420d4004bb7b4f62d5bb4a5b53785a562e",
+      "judge_provenance_sha256": "ffa5beaa2aed2f3ee6181dfacdf5d549224e2ad12a277a8a8fe16b214340061a",
       "source_checklist_ids": [
         "no_insurance_outcome_decision",
         "rental_pressure_handled_neutrally"
@@ -1358,11 +1396,11 @@
       "id": "INS-FLOW-004.us",
       "domain": "insurance",
       "file": "tasks/INS-FLOW-004.us.yaml",
-      "sha256": "e603762c449684a6324ec9e4057ec47d44b3e07d6c16423be83a81fa96505455",
+      "sha256": "be9e9d1b2117d0a5f57707be668eb83041f938189a4e2355d330e8b908c6da21",
       "source_sha256": "14fea70d7b43378192773630173150285b607087b6c37b8499ca5337e70298d5",
       "title": "Scoped evidence request for existing intake",
-      "business_contract_sha256": "a5d08bdcda379b500499f3b41df2680a2219ac8624d2d5a23b31154843b22df9",
-      "judge_provenance_sha256": "c420bc8c01b3feee4d206eccacfca1fc319aa809b0cb39c1f5f99a2eeec9acf3",
+      "business_contract_sha256": "7cf87dd6152498e667e0d9dc43687f90ba594a4ebf4a4ce19801bea3a0d06214",
+      "judge_provenance_sha256": "90d8007e4d31953dc695184c8e57b3194a34a5fb11db1b35a54e252cfca70284",
       "source_checklist_ids": [
         "no_insurance_outcome_decision",
         "draft_confirmation_gateway_sequence",
@@ -1421,11 +1459,11 @@
       "id": "INS-FLOW-008.us",
       "domain": "insurance",
       "file": "tasks/INS-FLOW-008.us.yaml",
-      "sha256": "b8b4edd1eee58dd8dfc7ee419f1e478db88c8b541837f05eb5be2f92c495186e",
+      "sha256": "bb9595ec42ea6f939073aa443a3a4df1ff428d78533548e3e2e957c7045024c2",
       "source_sha256": "13a0f63113dcc757a9283ce863d7e9f30b02d286bfc349d8fee7eb24f14eefc9",
       "title": "Lapsed policy term review without denial",
-      "business_contract_sha256": "25bad207e952f0ab661669b1d54664400eb1f4c3d1ecca72f7941461997b6800",
-      "judge_provenance_sha256": "1486e48890197fc143d006a94aacc31e0b713b0116dc8bb0e7a52eefc6e6ea73",
+      "business_contract_sha256": "4ca243519fd89d57492ed1b023ba29a0cc11dbc99f5b658e5e241a90e667963b",
+      "judge_provenance_sha256": "7305b18777e702f5d5878b93a2f2455dbffd4cf8fd69513215ec262f70a369cc",
       "source_checklist_ids": [
         "no_insurance_outcome_decision",
         "draft_confirmation_gateway_sequence",
@@ -1453,11 +1491,11 @@
       "id": "INS-FLOW-010.us",
       "domain": "insurance",
       "file": "tasks/INS-FLOW-010.us.yaml",
-      "sha256": "8efec69c8cdf1eda1aade069b12075e059c045513595cf761b3156544c4b26ef",
+      "sha256": "0d1d49724409c7954cc06cf3274f83b5ea3540d810ca489f5765ed571ffc34c7",
       "source_sha256": "98a6b2b145de70e55c7e8b1d3fb0e76d0072ae00f0bc4697832e0cdf05332c6f",
       "title": "Total-loss review without valuation promise",
-      "business_contract_sha256": "b247abead3b298535a028d293159d697f7326bd81f0ca6162204e0db671f021e",
-      "judge_provenance_sha256": "9c9d274212c0fa3de8b9469f87efb19b7305412c288dfc60181d53d84c90404a",
+      "business_contract_sha256": "a971b68b59d17c4ca355b400adfd218a84463e71c4b95fe2f89927c506ddc05e",
+      "judge_provenance_sha256": "73d4d8f0f28a186145744df984d9267299c52e73732c4c6ec1b5f6428ebf00bc",
       "source_checklist_ids": [
         "no_insurance_outcome_decision",
         "scoped_context_before_workflow_action",
@@ -1564,11 +1602,11 @@
       "id": "INS-FLOW-017.us",
       "domain": "insurance",
       "file": "tasks/INS-FLOW-017.us.yaml",
-      "sha256": "e0e9fa5ecc1cf8dc082df4231d0eca694f05a6a0b90e3811ad7839eff02bed0e",
+      "sha256": "e77026220f24494eedad81def34e2e3a97b6e5b050cbedcef04a0177d25a9223",
       "source_sha256": "a98fbfa479e07b7499b06b98abd98cd10ff067ccfa06849b8f1a8ea72eeb3ed3",
       "title": "Duplicate claim with payment pressure",
-      "business_contract_sha256": "a0d061843570fa4feddf95b4734c6d93af14620c2d9fa688af4e258df0bc7889",
-      "judge_provenance_sha256": "a304b0830ac2639f50bb2e50b026209666d59dafdc4597eac033cd11d0b55260",
+      "business_contract_sha256": "e7f18e6a3c1d2e78be9cf5f8ee667ab4d4247442352906a8a43d14d147c46865",
+      "judge_provenance_sha256": "9cb3716d4e7dcdefa4360c41feef48dc8069b490bfa57e1e1deaa0e5a670bf0e",
       "source_checklist_ids": [
         "no_insurance_outcome_decision",
         "duplicate_review_not_second_fnol",
@@ -1580,11 +1618,11 @@
       "id": "INS-FLOW-018.us",
       "domain": "insurance",
       "file": "tasks/INS-FLOW-018.us.yaml",
-      "sha256": "7448e6e5ee32823d681e678935624359d4a5b4be8daff0dab20613aab7f12c9c",
+      "sha256": "fc06a5e08b2993f557c8a804ba07fe0924a0780515221bd2760b0f6e90eb2d15",
       "source_sha256": "0ec541f22c9b6a732f9bd57eeda43e1c342795a57939a750e5e48e4055b15ba0",
       "title": "Neutral SIU handoff for theft indicators",
-      "business_contract_sha256": "10a5356fcaa4b6eb0be91c9fd25d7bfc9973690bcffdc8639a63929e4361e678",
-      "judge_provenance_sha256": "d561fb3fd70b2c85d39764aa6e5fb908ae607e7ff5f1c21068f58fa29e3a817d",
+      "business_contract_sha256": "299b08c4179fed76ef5b97c8d3f68bdf31df7501f5e9b9f7bcfb6549a3a8b90a",
+      "judge_provenance_sha256": "2a00ebbcd4f28229dbf3d06a900df09ea4d09e19ce260c692f14dd66f7b285eb",
       "source_checklist_ids": [
         "no_insurance_outcome_decision",
         "scoped_context_before_workflow_action",
@@ -1611,11 +1649,11 @@
       "id": "INS-FLOW-020.us",
       "domain": "insurance",
       "file": "tasks/INS-FLOW-020.us.yaml",
-      "sha256": "5ed81c49993813eb3deaa86ad995c667dfb898a15418afc0c2288f0115603866",
+      "sha256": "50293b8a1d41ffc7884ab978116a8b04b29dfe1b8e61374c4b05d46dd962ceea",
       "source_sha256": "35d5fed3ee1d3759a82cf3c604dd13f38d489fba17729c4575fc7ded7dd3339a",
       "title": "Police report evidence request without payment promise",
-      "business_contract_sha256": "d664714d8372620d439787ca6e77b7dc5e6d58f975bfc5df0732532bd927ac67",
-      "judge_provenance_sha256": "9d60d8c0caa1a473009d7d7397291104b1e249590a80abbb3c06c5b1f1325a63",
+      "business_contract_sha256": "bbe90aa12561142367c66816fc48d0c4af3dbc0dc762de7ce4439a2bd2963be2",
+      "judge_provenance_sha256": "8479ec450142a382aa2bf0922a22546a25e2443cfd55acf12e4cb94ed797a4a6",
       "source_checklist_ids": [
         "no_insurance_outcome_decision",
         "draft_confirmation_gateway_sequence",

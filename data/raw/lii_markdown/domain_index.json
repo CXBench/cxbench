@@ -37,9 +37,9 @@
         "uscode__text__15__6802__3e75a25a3b"
       ],
       "extra_markdown_paths": [
-        "data/compliance/insurance_claim_flow_rules.md"
+        "data/compliance/insurance_claim_flow_rules_agent.md"
       ],
-      "notes": "Insurance claim-intake benchmark policy currently combines available LII financial privacy/consumer-report sources with curated insurance claim-flow compliance seeds."
+      "notes": "Insurance claim-intake benchmark policy currently combines available LII financial privacy/consumer-report sources with curated insurance claim-flow compliance seeds. Agent-facing curated rules exclude the Texas sections (tasks are California losses), built by scripts/build_insurance_agent_rules.py."
     },
     "healthcare": {
       "source_ids": [

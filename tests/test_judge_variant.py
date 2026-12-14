@@ -90,6 +90,7 @@ def test_revised_release_manifest_covers_all_six_domains_and_hashes():
         "confirmation_contract",
         "hidden_facts.loss_location and related task text (insurance)",
         "hidden_facts.hearing_issue and related judge text (GB-V1-008)",
+        "policy.source_refs and llm_judge.source_rule_cards (insurance, Texas references removed)",
     ]
     assert manifest["judge_system_prompt_version"] == LLMTraceJudge.SYSTEM_PROMPT_VERSION
     entries = manifest["task_files"]
@@ -136,6 +137,8 @@ def test_environment_fix_release_records_each_changed_task():
         text = (RELEASE / entry["file"]).read_text()
         assert record["loss_location_city"]["old"] not in text
         assert record["loss_location_city"]["new"] in text
+        for ref in record.get("removed_texas_rule_card_refs", []):
+            assert ref not in text
     for task_id, record in healthcare.items():
         entry = ENTRIES[task_id]
         assert record["previous_sha256"] != entry["sha256"]

@@ -91,3 +91,11 @@ def test_utilities_context_uses_california_sources_not_texas() -> None:
     assert "California" in context
     assert "Cal. Pub. Util. Code § 779.3" in context
     assert "Tex. Admin. Code" not in context
+
+
+def test_insurance_context_has_no_texas_sections() -> None:
+    task = TaskSpec.load(Path("benchmarks/cxbench-120/tasks/INS-FLOW-002.us.yaml"))
+    context = domain_policy_context_for_task(task)
+    assert "California Fair Claims Settlement Practices" in context
+    assert "Texas Insurance Code" not in context
+    assert "tx-" not in " ".join(task.policy["source_refs"])
